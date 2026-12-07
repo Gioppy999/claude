@@ -446,7 +446,7 @@ function quiz(c,b,t,ui){
 /* ---------- vista Il cammino ---------- */
 function vistaCammino(){
   const w=el(`<div class="wrap" style="gap:14px"></div>`);
-  w.append(el(`<div><h2>Il cammino fino a giugno</h2><p style="color:var(--muted);margin:.3em 0 0">Cosa si impara mese per mese, seguendo il programma ministeriale di quarta. Le tappe dei singoli giorni arrivano una settimana alla volta.</p></div>`));
+  w.append(el(`<div><h2>Il cammino fino a giugno</h2><p style="color:var(--muted);margin:.3em 0 0">Cosa si impara mese per mese, seguendo il programma ministeriale di quarta. Le tappe ci sono per ogni giorno, da lunedì a venerdì, fino al 30 giugno.</p></div>`));
   const mese=MESI[parse(S.date).getMonth()];
   S.piano.programma.forEach(m=>{
     const now=m.mese.toLowerCase()===mese;
