@@ -195,6 +195,7 @@ textarea.exin{width:100%;min-height:90px;font-size:1.05rem}
 .linea-svg line{stroke:var(--ink);stroke-width:2}
 .linea-svg .salto{fill:none;stroke:var(--warn);stroke-width:2}
 .linea-svg text.seg{fill:var(--warn);font-weight:800}
+.prova-ban{display:flex;flex-direction:column;gap:8px}.prova-ban .btn{padding:6px 12px;font-size:.9rem}
 </style>
 
 <div class="wrap">
@@ -548,7 +549,8 @@ function bloccoVisivo(v){
   if(v.tipo==="divisione"){
     const sx=v.sinistra||[String(v.dividendo),"-"+(Number(v.quoziente)*Number(v.divisore)),String(v.resto??0)];
     const L=Math.max(...sx.map(x=>String(x).length));
-    const left=sx.map((x,k)=>`<div class="div-l ${/^[-−]/.test(String(x))?"sotto":""} ${k===0?"primo":""} ${k===sx.length-1?"resto":""}">${esc(String(x).padStart(L," "))}</div>`).join("");
+    const pad=x=>v.sinistra?String(x).padEnd(L," "):String(x).padStart(L," ");
+    const left=sx.map((x,k)=>`<div class="div-l ${/^\s*[-−]/.test(String(x))?"sotto":""} ${k===0?"primo":""} ${k===sx.length-1?"resto":""}">${esc(pad(x))}</div>`).join("");
     return el(`<div class="vis-b">${T}<div class="divisione"><div class="div-sx">${left}</div><div class="div-dx"><div class="div-d">${esc(v.divisore)}</div><div class="div-q">${esc(v.quoziente)}</div></div></div>
       <div class="vis-leg">${esc(v.dividendo)} è il <b>dividendo</b> · ${esc(v.divisore)} è il <b>divisore</b> · ${esc(v.quoziente)} è il <b>quoziente</b> · ${esc(v.resto??0)} è il <b>resto</b></div></div>`);
   }
@@ -605,6 +607,13 @@ function pianta(n,done){
   const fiore = done===n&&n>0 ? `<circle cx="40" cy="12" r="9" fill="var(--sun)"/><circle cx="40" cy="12" r="4" fill="var(--surface)"/>` : "";
   return `<svg width="80" height="${h}" viewBox="0 0 80 ${h}" aria-hidden="true"><path d="M40 ${h-4}V16" stroke="var(--leaf)" stroke-width="3" stroke-linecap="round"/>${leaves.join("")}${fiore}<rect x="22" y="${h-8}" width="36" height="8" rx="3" fill="var(--sun)"/></svg>`;
 }
+// solo per le prove dei grandi: cancella i progressi (tappe, gioco, stelline) dei giorni indicati
+async function azzera(date){
+  S.conferma=null; S.g=null; S.open=null; clearInterval(S.gtick);
+  for(const d of date){ S.prog[d]={}; Object.keys(S.ui).forEach(k=>{ if(k.startsWith(d)) delete S.ui[k] });
+    if(S.db){ try{ await S.db.doc("progressi/"+d).set({}) }catch(e){} } }
+  saveLocal(); render();
+}
 function vistaOggi(){
   const g=S.byDate[S.date], wrap=el(`<div class="wrap" style="gap:16px"></div>`);
   wrap.append(el(`<div class="daynav"><button id="prev" aria-label="Giorno prima">‹</button><div class="when"><div class="d">${esc(bello(S.date))}</div><div class="t">${g?esc(g.tema||""):"&nbsp;"}</div></div><button id="next" aria-label="Giorno dopo">›</button></div>`));
@@ -621,7 +630,10 @@ function vistaOggi(){
   if(S.g&&S.g.date===S.date){ wrap.append(vistaGioco(g)); return wrap }
   const list=el(`<div class="list"></div>`);
   let prima=true;
-  if(!ORDINE_BLOCCATO) wrap.append(el(`<div class="msg warn">Modalità controllo per i grandi: le tappe e il gioco si aprono in qualsiasi ordine. Prima di darla a lei rimettiamo l'ordine obbligatorio.</div>`));
+  if(!ORDINE_BLOCCATO){ const ban=el(`<div class="msg warn prova-ban"><span>Modalità controllo per i grandi: le tappe e il gioco si aprono in qualsiasi ordine. Prima di darla a lei rimettiamo l'ordine obbligatorio.</span><div class="row"></div></div>`), r=ban.querySelector(".row");
+    const b1=el(`<button class="btn ghost">${S.conferma==="giorno"?"Sicuro? Tocca di nuovo":"↺ Azzera questo giorno"}</button>`); b1.onclick=()=>{ if(S.conferma!=="giorno"){S.conferma="giorno";render();return} azzera([S.date]) };
+    const b2=el(`<button class="btn ghost">${S.conferma==="tutto"?"Sicuro? Si cancella tutto":"↺ Azzera tutto"}</button>`); b2.onclick=()=>{ if(S.conferma!=="tutto"){S.conferma="tutto";render();return} azzera(Object.keys(S.prog)) };
+    r.append(b1,b2); wrap.append(ban) }
   g.tappe.forEach(t=>{const f=!!st(S.date,t.id).fatto; list.append(cardTappa(t, f?"fatta": prima?"ora": ORDINE_BLOCCATO?"chiusa":"aperta")); if(!f) prima=false});
   wrap.append(list);
   if(g.gioco) wrap.append(cardGioco(g,done===n||!ORDINE_BLOCCATO));
