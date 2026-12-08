@@ -149,6 +149,20 @@ textarea.exin{width:100%;min-height:90px;font-size:1.05rem}
 .acard.su{border-color:var(--sun);background:var(--sun-soft)}
 .acard.ok{background:var(--leaf-soft);color:var(--leaf);border-color:var(--leaf)}
 .acard:disabled:not(.ok){opacity:.55}
+.exlab{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.qbtn{font:inherit;font-weight:800;border:2px solid var(--mc,var(--leaf));color:var(--ink);background:var(--surface);border-radius:999px;padding:4px 12px;cursor:pointer;text-transform:none;letter-spacing:0}
+.qbtn span{font-weight:600;font-size:.85rem}
+.spiega-fondo{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:50;padding:16px}
+.spiega{background:var(--surface);color:var(--ink);border-radius:18px;max-width:560px;width:100%;max-height:85vh;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+@media(min-width:700px){.spiega-fondo{align-items:center}}
+.sp-qui{background:var(--bg);border-left:4px solid var(--sun);padding:10px 12px;border-radius:10px;line-height:1.5}
+.sp-lez{background:var(--bg);border-left:4px solid var(--leaf);padding:10px 12px;border-radius:10px;line-height:1.55}
+.sp-t{display:block;margin-bottom:4px;font-weight:800}
+.bonus{display:flex;gap:12px;align-items:center;background:var(--bg);border:2px dashed var(--sun);border-radius:14px;padding:12px}
+.bonus .stella{font-size:2rem}
+.stelline{margin:.3em 0 0;font-weight:700}
+.sbagli{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:8px;font-size:.92rem}
+.sbagli .no{color:var(--warn)} .sbagli .si{color:var(--muted)}
 </style>
 
 <div class="wrap">
@@ -207,8 +221,14 @@ function mdEn(t){
     return k?`<span class="w" role="button" tabindex="0" data-w="${esc(k)}">${esc(x)}</span>`:esc(x);
   }).join("").replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>");
 }
-function voceInglese(){const vs=(window.speechSynthesis&&speechSynthesis.getVoices())||[]; return vs.find(v=>/^en[-_]GB/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang))||null}
-function pronunciaLocale(w){ if(!("speechSynthesis" in window)) return; speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(w); const v=voceInglese(); if(v)u.voice=v; u.lang=v?v.lang:"en-GB"; u.rate=.8; speechSynthesis.speak(u) }
+// voce inglese: preferiamo una voce femminile, dolce e lenta (per bambini)
+const FEMMINILI=/female|libby|sonia|maisie|hazel|susan|serena|kate|stephanie|martha|fiona|moira|tessa|karen|samantha|victoria|zira|aria|jenny|emma|amy|olivia|natasha|clara|sara|nicky|allison|ava|joanna|kendra|salli|ivy|google uk english female|google us english/i;
+const MASCHILI=/\bmale\b|daniel|george|ryan|thomas|oliver|arthur|guy|david|mark|james|fred|alex|tom\b|aaron|rishi|google uk english male/i;
+function voceInglese(){const vs=((window.speechSynthesis&&speechSynthesis.getVoices())||[]).filter(v=>/^en/i.test(v.lang));
+  const donna=v=>FEMMINILI.test(v.name)&&!MASCHILI.test(v.name.replace(/female/i,""));
+  return vs.find(v=>donna(v)&&/GB/i.test(v.lang))||vs.find(donna)||vs.find(v=>/GB/i.test(v.lang)&&!MASCHILI.test(v.name))||vs.find(v=>!MASCHILI.test(v.name))||null}
+function voceFemminileLocale(){const v=voceInglese(); return !!(v&&FEMMINILI.test(v.name))}
+function pronunciaLocale(w,lento){ if(!("speechSynthesis" in window)) return; speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(w); const v=voceInglese(); if(v)u.voice=v; u.lang=v?v.lang:"en-GB"; u.rate=lento?.55:.75; u.pitch=1.15; speechSynthesis.speak(u) }
 function apriParola(k,testo){
   const d=S.diz[k]; if(!d) return; chiudiParola();
   const sh=el(`<div class="parola-sheet" role="dialog" aria-label="Parola inglese"><div class="in">
@@ -226,7 +246,7 @@ function chiudiParola(){document.querySelectorAll(".parola-sheet").forEach(x=>x.
 document.addEventListener("click",e=>{const w=e.target.closest&&e.target.closest(".w"); if(w){e.preventDefault();e.stopPropagation();apriParola(w.dataset.w,w.textContent);return}
   if(!e.target.closest||!e.target.closest(".parola-sheet")) chiudiParola()},true);
 document.addEventListener("keydown",e=>{if(e.key==="Escape") chiudiParola(); const w=e.target.closest&&e.target.closest(".w"); if(w&&(e.key==="Enter"||e.key===" ")){e.preventDefault();apriParola(w.dataset.w,w.textContent)}});
-if("speechSynthesis" in window) speechSynthesis.onvoiceschanged=()=>{};
+if("speechSynthesis" in window){ speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged=()=>{} }
 
 /* ---------- voce, microfono e correttore (se il browser o Claude li offrono) ---------- */
 S.cap={};
@@ -235,10 +255,19 @@ async function capacita(){
   await Promise.all(["tts","dictation","sample"].map(async n=>{try{S.cap[n]=await window.claude.use(n)}catch(e){S.cap[n]=null}}));
   render();
 }
-function parlaEn(text){
-  const t=S.cap.tts;
-  if(t){ t.speak(text,{language:"en",rate:.85}).catch(()=>pronunciaLocale(text)); return }
-  pronunciaLocale(text);
+// i grandi possono scegliere la voce in «Grandi»; senza scelta: voce femminile del dispositivo, poi Claude
+function voceScelta(){try{return localStorage.getItem("germoglio-voce")||""}catch(e){return ""}}
+function parlaEn(text,lento,forza){
+  const scelta=forza||voceScelta(), t=S.cap.tts;
+  if(scelta==="dispositivo"||(!scelta&&voceFemminileLocale())||!t){ pronunciaLocale(text,lento); return }
+  try{speechSynthesis.cancel()}catch(e){}
+  t.speak(text,{language:"en",rate:lento?.7:.8,voice:scelta||"airy"}).catch(()=>pronunciaLocale(text,lento));
+}
+function pulsantiAscolta(text,etichetta){
+  const r=el(`<div class="row"></div>`);
+  const a=el(`<button class="btn ghost">▶ ${etichetta||"Ascolta"}</button>`); a.onclick=()=>parlaEn(text);
+  const p=el(`<button class="btn ghost">🐢 Più piano</button>`); p.onclick=()=>parlaEn(text,true);
+  r.append(a,p); return r;
 }
 function microfonoDisponibile(){return !!(S.cap.dictation||window.SpeechRecognition||window.webkitSpeechRecognition)}
 // va chiamata direttamente dal tocco sul pulsante
@@ -317,9 +346,12 @@ function esercizi(b,t,ui,fine){
   if(i>=E.length) return fine();
   const e=E[i], u=ui["e"+i]||(ui["e"+i]={}), err=((s.err||{})[i])||0;
   b.append(el(`<div class="avanz" aria-label="Esercizio ${i+1} di ${E.length}">${E.map((_,k)=>`<span class="${k<i?"ok":k===i?"on":""}"></span>`).join("")}</div>`));
-  b.append(el(`<div class="step-label">Esercizio ${i+1} di ${E.length}</div>`));
+  const lab=el(`<div class="step-label exlab"><span>Esercizio ${i+1} di ${E.length}${e.t==="dettato"?" · bonus":""}</span></div>`);
+  if(haSpiega(t,e)){ const q=el(`<button class="qbtn" aria-label="Come si fa?">?<span> Come si fa</span></button>`); q.onclick=()=>apriSpiega(t,e,i); lab.append(q) }
+  b.append(lab);
   const ok=(extra,flash)=>{ ui["e"+i]=null; ui.flash=flash||"Giusto!"; salva(S.date,t.id,{ex:i+1,...(extra||{})}) };
-  const sbaglia=()=>{ const cur=st(S.date,t.id), e2={...(cur.err||{})}; e2[i]=(e2[i]||0)+1; u.bloccoFino=Date.now()+3000; salva(S.date,t.id,{err:e2}) };
+  const sbaglia=risposta=>{ const cur=st(S.date,t.id), e2={...(cur.err||{})}, sb={...(cur.sbagli||{})}; e2[i]=(e2[i]||0)+1; u.bloccoFino=Date.now()+3000;
+    if(risposta!=null){ sb[i]=[...(sb[i]||[]),String(risposta).trim().slice(0,160)].slice(-6) } salva(S.date,t.id,{err:e2,sbagli:sb}) };
   const aiuto=e.aiuto||t.aiuto;
 
   if(e.t==="scrivi"){
@@ -331,7 +363,7 @@ function esercizi(b,t,ui,fine){
     const f=el(`<form class="risp"></form>`), inp=campo(u,"riga",`id="ex-input" aria-label="La tua risposta" ${num?'inputmode="decimal"':""} placeholder="Scrivi qui"`), bt=el(`<button class="btn" type="submit">Controlla</button>`);
     f.append(inp,bt); conBlocco(bt,u,"Controlla");
     f.onsubmit=ev=>{ev.preventDefault(); if(bloccato(u)) return; const v=inp.value; if(!v.trim()) return;
-      if(giustaIt(v,e.r)) ok({}); else { u.msg=`«${v.trim()}» non è giusto. Rileggi e riprova.`; u.val=""; sbaglia() } };
+      if(giustaIt(v,e.r)) ok({}); else { u.msg=`«${v.trim()}» non è giusto. Rileggi e riprova.`; u.val=""; sbaglia(v) } };
     b.append(f); return;
   }
   if(e.t==="scelta"){
@@ -340,7 +372,7 @@ function esercizi(b,t,ui,fine){
     if(u.msg) b.append(el(`<div class="msg warn">${esc(u.msg)}</div>`));
     const o=el(`<div class="opts"></div>`), r=bloccato(u);
     u.ordine.forEach(k=>{const x=el(`<button ${r?"disabled style='opacity:.5'":""}>${mdT(t,e.o[k])}</button>`);
-      x.onclick=()=>{ if(bloccato(u)) return; if(k===e.g) ok({}); else { u.msg="Non è giusto. Aspetta qualche secondo, rileggi la domanda e riprova."; u.ordine=mescola([0,1,2]); u.bloccoFino=Date.now()+5000; sbaglia(); setTimeout(render,5100) } };
+      x.onclick=()=>{ if(bloccato(u)) return; if(k===e.g) ok({}); else { u.msg="Non è giusto. Aspetta qualche secondo, rileggi la domanda e riprova."; u.ordine=mescola([0,1,2]); sbaglia(e.o[k]); u.bloccoFino=Date.now()+5000; setTimeout(render,5100) } };
       o.append(x)});
     b.append(o); return;
   }
@@ -357,20 +389,32 @@ function esercizi(b,t,ui,fine){
       const cur=st(S.date,t.id), lib={...(cur.libere||{})}; lib[i]={testo:v,controllare:!!r.daControllare||err>=2};
       if(r.giusto) ok({libere:lib}, r.commento||"Giusto!");
       else if(err>=2){ lib[i].controllare=true; ok({libere:lib},"La correggete insieme a un grande. Ora avanti!") }
-      else { u.msg=r.commento||"Non è ancora giusta: rileggi la consegna e riprova."; sbaglia() } };
+      else { u.msg=r.commento||"Non è ancora giusta: rileggi la consegna e riprova."; sbaglia(v) } };
     b.append(inp,bt); return;
   }
-  if(e.t==="dettato"){
+  if(e.t==="dettato"){ // facoltativo: se ci riesce vince una stellina
+    const eb=u.errB||0;
+    if(!u.prova){
+      b.append(el(`<div class="bonus"><div class="stella">⭐</div><div><strong>Sfida bonus: il dettato inglese</strong><p style="margin:.2em 0 0">È difficile, quindi è facoltativa. Ascolti una frase e la scrivi: se ci riesci vinci una stellina!</p></div></div>`));
+      const r=el(`<div class="row"></div>`);
+      const si=el(`<button class="btn">Ci provo!</button>`); si.onclick=()=>{u.prova=true;render()};
+      const no=el(`<button class="btn ghost">Salta</button>`); no.onclick=()=>ok({saltati:(st(S.date,t.id).saltati||0)+1},"Va bene, la sfida bonus la provi un'altra volta.");
+      r.append(si,no); b.append(r); return;
+    }
     b.append(el(`<div class="exq">Ascolta la frase e scrivila in inglese.</div>`));
-    const play=el(`<button class="btn ghost">▶ Ascolta</button>`); play.onclick=()=>parlaEn(e.en); b.append(play);
-    if(err>=3) b.append(el(`<div class="aiuto"><strong>La frase è:</strong> ${mdEn(e.en)}. Ora scrivila tu.</div>`));
-    else if(err>=2) b.append(el(`<div class="aiuto"><strong>Aiuto:</strong> ${esc(e.en.replace(/[A-Za-z]+/g,w=>w[0]+"_".repeat(w.length-1)))}</div>`));
+    b.append(pulsantiAscolta(e.en));
+    if(eb>=4) b.append(el(`<div class="aiuto"><strong>La frase è:</strong> ${mdEn(e.en)}</div>`));
+    else if(eb>=2) b.append(el(`<div class="aiuto"><strong>Aiuto:</strong> ${esc(e.en.replace(/[A-Za-z]+/g,w=>w[0]+"_".repeat(w.length-1)))}</div>`));
     if(u.msg) b.append(el(`<div class="msg warn">${esc(u.msg)}</div>`));
     const f=el(`<form class="risp"></form>`), inp=campo(u,"riga",`id="ex-input" aria-label="Scrivi la frase" placeholder="Write here"`), bt=el(`<button class="btn" type="submit">Controlla</button>`);
     f.append(inp,bt); conBlocco(bt,u,"Controlla");
     f.onsubmit=ev=>{ev.preventDefault(); if(bloccato(u)) return; const v=inp.value; if(!v.trim()) return;
-      if(giustaEn([v],[e.en],false)) ok({},"Giusto! Ben scritta."); else { u.msg="Non è ancora giusta. Riascolta e controlla ogni parola."; sbaglia() } };
-    b.append(f); return;
+      if(giustaEn([v],[e.en],false)){ const cur=st(S.date,t.id); if(eb>=4) ok({},"Giusta! Questa volta niente stellina perché l'hai letta: la prossima la vinci."); else ok({stelle:(cur.stelle||0)+1},"Bravissima! ⭐ Hai vinto una stellina!") }
+      else { u.errB=eb+1; u.msg="Non è ancora giusta. Riascolta (anche più piano) e controlla ogni parola."; u.bloccoFino=Date.now()+2000;
+        const cur=st(S.date,t.id), sb={...(cur.sbagli||{})}; sb[i]=[...(sb[i]||[]),v.trim().slice(0,160)].slice(-6); salva(S.date,t.id,{sbagli:sb}) } };
+    b.append(f);
+    const lascia=el(`<button class="link">Lascio stare: vado avanti senza stellina</button>`); lascia.onclick=()=>ok({saltati:(st(S.date,t.id).saltati||0)+1},"Va bene, la prossima volta!"); b.append(lascia);
+    return;
   }
   if(e.t==="parla"){
     const bersagli=[e.en,...(e.alt||[])];
@@ -379,9 +423,9 @@ function esercizi(b,t,ui,fine){
       b.append(el(`<div class="frase-en">${mdEn(e.en)}</div>`));
       b.append(el(`<p class="piccolo" style="margin:0">Vuol dire: «${esc(e.it)}»</p>`));
       const r=el(`<div class="row"></div>`);
-      const play=el(`<button class="btn ghost">▶ Ascolta</button>`); play.onclick=()=>parlaEn(e.en);
+      b.append(pulsantiAscolta(e.en));
       const go=el(`<button class="btn">L'ho imparata: nascondi</button>`); go.onclick=()=>{u.fase=1;u.msg=null;render()};
-      r.append(play,go); b.append(r); return;
+      r.append(go); b.append(r); return;
     }
     b.append(el(`<div class="exq">Come si dice in inglese?</div>`));
     b.append(el(`<div class="frase-it">«${esc(e.it)}»</div>`));
@@ -398,7 +442,7 @@ function esercizi(b,t,ui,fine){
           if(u.ok||controlla(cands)){ ok({parlate:(st(S.date,t.id).parlate||0)+1},"Detta bene!"); return }
           const sentito=cands.find(Boolean);
           if(!sentito){ if(motivo==="not_granted"||motivo==="not-allowed"||motivo==="unavailable"||motivo==="service-not-allowed"){u.scrivi=true;u.msg="Il microfono non è permesso qui: per oggi scrivila."} else u.msg="Non ho sentito niente. Premi il pulsante e parla vicino al microfono."; render(); return }
-          u.msg=`Ho sentito «${sentito}». Non è ancora giusta: riprova.`; sbaglia();
+          u.msg=`Ho sentito «${sentito}». Non è ancora giusta: riprova.`; sbaglia("(detto) "+sentito);
           if((err+1)%3===0){ u.fase=0; u.msg="Riguardala e riascoltala, poi riprova." }
         });
         render();
@@ -413,12 +457,45 @@ function esercizi(b,t,ui,fine){
     const f=el(`<form class="risp"></form>`), inp=campo(u,"riga",`id="ex-input" aria-label="Scrivi la frase in inglese" placeholder="Write here"`), bt=el(`<button class="btn" type="submit">Controlla</button>`);
     f.append(inp,bt); conBlocco(bt,u,"Controlla");
     f.onsubmit=ev=>{ev.preventDefault(); if(bloccato(u)) return; const v=inp.value; if(!v.trim()) return;
-      if(giustaEn([v],bersagli,false)) ok({scritteInveceDiDette:(st(S.date,t.id).scritteInveceDiDette||0)+1},"Giusto!"); else { u.msg="Non è ancora giusta. Riprova."; sbaglia(); if((err+1)%3===0) u.fase=0 } };
+      if(giustaEn([v],bersagli,false)) ok({scritteInveceDiDette:(st(S.date,t.id).scritteInveceDiDette||0)+1},"Giusto!"); else { u.msg="Non è ancora giusta. Riprova."; sbaglia(v); if((err+1)%3===0) u.fase=0 } };
     b.append(f); return;
   }
   b.append(el(`<p>Esercizio non riconosciuto.</p>`));
   const sk=el(`<button class="btn ghost">Avanti</button>`); sk.onclick=()=>ok({}); b.append(sk);
 }
+/* ---------- il «?»: come si fa ---------- */
+const MAT_METODO=["matematica"];
+function haSpiega(t,e){ if(e.t==="parla") return !!t.lezione; return !!(e.spiega||t.lezione||e.aiuto||(S.cap.sample&&MAT_METODO.includes(t.materia)&&e.t!=="libera")) }
+S.spiegaCache={};
+function apriSpiega(t,e,i){
+  chiudiSpiega();
+  const cur=st(S.date,t.id); salva(S.date,t.id,{domande:(cur.domande||0)+1});
+  const box=el(`<div class="spiega-fondo" role="dialog" aria-modal="true" aria-label="Come si fa"><div class="spiega">
+    <div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Come si fa?</h3><button class="btn ghost" data-a="chiudi" aria-label="Chiudi" style="padding:6px 12px">✕</button></div>
+    <div class="corpo"></div>
+    <button class="btn" data-a="ok">Ho capito: provo!</button></div></div>`);
+  const corpo=box.querySelector(".corpo");
+  if(e.spiega) corpo.append(el(`<div class="sp-qui"><span class="sp-t">Per questo esercizio</span><div>${mdT(t,e.spiega)}</div></div>`));
+  if(t.lezione) corpo.append(el(`<div class="sp-lez"><span class="sp-t">La regola, con un esempio</span><div>${mdT(t,t.lezione).replace(/\n/g,"<br>")}</div></div>`));
+  if(!e.spiega&&!t.lezione){
+    const k=S.date+t.id+i;
+    if(S.spiegaCache[k]) corpo.append(el(`<div class="sp-lez">${md(S.spiegaCache[k]).replace(/\n/g,"<br>")}</div>`));
+    else if(S.cap.sample&&e.t!=="libera"){
+      const att=el(`<p class="piccolo">Un momento, preparo la spiegazione…</p>`); corpo.append(att);
+      const prompt=`Sei una maestra di quarta elementare. Una bambina di 9 anni deve fare questo esercizio di ${t.materia}: «${e.q||e.it||""}».
+Spiegale il METODO per farlo, con passi numerati e frasi corte, e un esempio svolto con numeri o parole DIVERSI. NON dare la risposta di questo esercizio. Massimo 110 parole, niente emoji.
+Rispondi solo con JSON: {"spiegazione":"testo, con \\n per andare a capo"}`;
+      S.cap.sample.json(prompt,{modelTier:"quick",cache:true}).then(r=>{ const x=String((r&&r.spiegazione)||""); if(!x) throw 0; S.spiegaCache[k]=x; att.replaceWith(el(`<div class="sp-lez">${md(x).replace(/\n/g,"<br>")}</div>`)) })
+        .catch(()=>{ att.replaceWith(el(`<div class="sp-lez">${mdT(t,e.aiuto||t.aiuto||"Rileggi la domanda parola per parola e prova a ragionare con un esempio più piccolo.")}</div>`)) });
+    } else corpo.append(el(`<div class="sp-lez">${mdT(t,e.aiuto||t.aiuto||"Rileggi la domanda parola per parola.")}</div>`));
+  }
+  box.querySelector('[data-a="chiudi"]').onclick=chiudiSpiega; box.querySelector('[data-a="ok"]').onclick=chiudiSpiega;
+  box.onclick=ev=>{ if(ev.target===box) chiudiSpiega() };
+  document.body.append(box);
+}
+function chiudiSpiega(){document.querySelectorAll(".spiega-fondo").forEach(x=>x.remove())}
+document.addEventListener("keydown",ev=>{if(ev.key==="Escape") chiudiSpiega()});
+function stelleTotali(){let n=0; Object.values(S.prog).forEach(d=>Object.values(d||{}).forEach(x=>{n+=(x&&x.stelle)||0})); return n}
 function faccine(b,t,extra){
   b.append(el(`<div class="step-label">Com'è andata?</div>`));
   const f=el(`<div class="faces"></div>`);
@@ -452,7 +529,8 @@ function vistaOggi(){
   }
   const n=g.tappe.length, done=g.tappe.filter(t=>st(S.date,t.id).fatto).length, min=g.tappe.reduce((a,t)=>a+t.minuti,0);
   const frase = done===n ? "Tutte le tappe fatte. La piantina è fiorita!" : done===0 ? `${n} tappe, circa ${min} minuti. Una alla volta.` : `Hai fatto ${done} tappe su ${n}. Avanti con la prossima.`;
-  wrap.append(el(`<section class="sprout">${pianta(n,done)}<div><p class="big">${frase}</p><p style="color:var(--muted)">Le tappe si fanno in ordine: la prossima si apre quando quella prima è finita e tutta giusta.</p></div></section>`));
+  const stelle=stelleTotali();
+  wrap.append(el(`<section class="sprout">${pianta(n,done)}<div><p class="big">${frase}</p>${stelle?`<p class="stelline">⭐ ${stelle} ${stelle===1?"stellina":"stelline"} bonus</p>`:""}<p style="color:var(--muted)">Le tappe si fanno in ordine: la prossima si apre quando quella prima è finita e tutta giusta.</p></div></section>`));
   if(S.g&&S.g.date===S.date){ wrap.append(vistaGioco(g)); return wrap }
   const list=el(`<div class="list"></div>`);
   let prima=true;
@@ -523,7 +601,7 @@ function vistaGioco(g){
     const R=G.gara, coppie=g.gioco.coppie;
     const record=Math.max(0,...Object.values(S.prog).map(d=>(d.gioco&&d.gioco.punti)||0));
     if(!R.fine){
-      w.append(el(`<div><h3>Sfida 60 secondi</h3><p style="margin:.2em 0 0">Un minuto per fare almeno <strong>${OBIETTIVO} punti</strong>. Risposta giusta: +1. Risposta sbagliata: −1 e resti ferma 2 secondi. Il tuo record: ${record}.</p></div>`));
+      w.append(el(`<div><h3>Sfida 60 secondi</h3><p style="margin:.2em 0 0">Un minuto per fare <strong>${OBIETTIVO} punti</strong>: appena ci arrivi, hai vinto! Risposta giusta: +1. Risposta sbagliata: −1 e resti ferma 2 secondi. Il tuo record: ${record}.</p></div>`));
       if(R.msg) w.append(el(`<div class="msg warn">${esc(R.msg)}</div>`));
       const b=el(`<button class="btn">Via!</button>`); b.onclick=()=>{R.fine=Date.now()+60000;R.punti=0;R.msg=null;R.tentativi++;R.q=nuovaQ(coppie);render();
         clearInterval(S.gtick); S.gtick=setInterval(()=>{const t=document.getElementById("timer"); const r=Math.max(0,Math.ceil((R.fine-Date.now())/1000)); if(t) t.textContent=r;
@@ -536,7 +614,7 @@ function vistaGioco(g){
       if(ferma) w.append(el(`<div class="msg warn">Sbagliato: −1. Ferma 2 secondi…</div>`));
       const o=el(`<div class="opts"></div>`);
       R.q.opzioni.forEach(op=>{const x=el(`<button ${ferma?"disabled style='opacity:.5'":""}>${esc(op)}</button>`);
-        x.onclick=()=>{ if(R.ferma>Date.now()) return; if(op===R.q.giusta){R.punti++;R.q=nuovaQ(coppie,R.q.domanda)} else {R.punti=Math.max(0,R.punti-1);R.errori++;R.ferma=Date.now()+2000;setTimeout(()=>{R.q=nuovaQ(coppie,R.q.domanda);render()},2000)} render() };
+        x.onclick=()=>{ if(R.ferma>Date.now()) return; if(op===R.q.giusta){R.punti++; if(R.punti>=OBIETTIVO){clearInterval(S.gtick);R.fine=0;G.fase=3;finisciGioco(g);return} R.q=nuovaQ(coppie,R.q.domanda)} else {R.punti=Math.max(0,R.punti-1);R.errori++;R.ferma=Date.now()+2000;setTimeout(()=>{R.q=nuovaQ(coppie,R.q.domanda);render()},2000)} render() };
         o.append(x)});
       w.append(o);
     }
@@ -577,7 +655,7 @@ function vistaAlbum(){
   }
   if(S.anteprima) w.append(el(`<div class="msg warn">Anteprima per i grandi: lei vede l'album solo dopo aver finito il gioco del giorno.</div>`));
   const giorni=S.piano.giorni.filter(g=>g.figurina), prese=giorni.filter(g=>((S.prog[g.data]||{}).gioco||{}).fatto);
-  w.append(el(`<div><h2>Album: ${esc(S.piano.album||"Figurine")}</h2><p style="color:var(--muted);margin:.3em 0 0">Hai ${prese.length} figurine su ${giorni.length}. Ne vinci una ogni giorno che finisci il gioco.</p></div>`));
+  w.append(el(`<div><h2>Album: ${esc(S.piano.album||"Figurine")}</h2><p style="color:var(--muted);margin:.3em 0 0">Hai ${prese.length} figurine su ${giorni.length}. Ne vinci una ogni giorno che finisci il gioco.</p>${stelleTotali()?`<p class="stelline">⭐ Stelline bonus dei dettati: ${stelleTotali()}</p>`:""}</div>`));
   const a=el(`<div class="album"></div>`);
   giorni.forEach(g=>{const ok=((S.prog[g.data]||{}).gioco||{}).fatto, f=g.figurina;
     a.append(ok? el(`<div class="fig"><div class="em">${f.emoji}</div><strong>${esc(f.nome)}</strong><small>${esc(f.fatto)}</small></div>`)
@@ -707,6 +785,15 @@ function vistaCammino(){
 }
 
 /* ---------- vista Grandi ---------- */
+function cardVoce(){
+  const c=el(`<div class="card"><strong>La voce dell'inglese</strong><p style="margin:0">Provate le voci e scegliete quella che le piace di più. Le voci di Claude ci sono solo qui nell'anteprima.</p></div>`);
+  const scelta=voceScelta(), r=el(`<div class="row" style="flex-wrap:wrap"></div>`), frase="Hello! My name is Anna. I like apples.";
+  const opz=[["","Automatica"],["dispositivo","Del dispositivo"+(voceInglese()?" ("+voceInglese().name.split(/[-(]/)[0].trim()+")":"")]];
+  if(S.cap.tts) opz.push(["airy","Claude: airy"],["glassy","Claude: glassy"],["rounded","Claude: rounded"],["buttery","Claude: buttery"]);
+  opz.forEach(([k,n])=>{const b=el(`<button class="btn ${k===scelta?"":"ghost"}" style="padding:8px 12px">${k===scelta?"✓ ":""}${esc(n)}</button>`);
+    b.onclick=()=>{try{ if(k) localStorage.setItem("germoglio-voce",k); else localStorage.removeItem("germoglio-voce") }catch(e){} parlaEn(frase,false,k||undefined); render()}; r.append(b)});
+  c.append(r); return c;
+}
 function vistaGrandi(){
   const w=el(`<div class="wrap grandi" style="gap:14px"></div>`);
   if(!S.grandiOk){
@@ -726,6 +813,7 @@ function vistaGrandi(){
   if(!g){w.append(el(`<div class="empty"><p style="margin:0">Nessun compito in questo giorno.</p></div>`));return w}
   const pv=el(`<div class="card"><strong>Anteprima</strong><p style="margin:0">Provate il gioco di questo giorno come lo vede lei, senza salvare niente. Da qui si vede anche l'album.</p></div>`);
   const pb=el(`<button class="btn ghost">Prova il gioco del giorno</button>`); pb.onclick=apriAnteprima; pv.append(pb); w.append(pv);
+  w.append(cardVoce());
   const gs=(S.prog[S.date]||{}).gioco;
   if(gs&&gs.fatto) w.append(el(`<div class="card"><strong>Gioco del giorno fatto</strong><div class="stat"><span class="pill">Errori Abbina: ${gs.erroriAbbina??gs.mosse??0}</span><span class="pill">Errori parole: ${gs.erroriParole||0}</span><span class="pill">Sfida: ${gs.punti} punti${gs.tentativiSfida>1?" in "+gs.tentativiSfida+" tentativi":""}</span></div></div>`));
   g.tappe.forEach(t=>{
@@ -739,7 +827,15 @@ function vistaGrandi(){
     if(s.parlate) info.push(`Frasi dette bene: ${s.parlate}`);
     if(s.scritteInveceDiDette) info.push(`Frasi scritte invece che dette: ${s.scritteInveceDiDette}`);
     if(s.aiuto) info.push("Ha chiesto l'aiuto");
+    if(s.domande) info.push(`Ha aperto il «?» ${s.domande} ${s.domande===1?"volta":"volte"}`);
+    if(s.stelle) info.push(`Dettato bonus riuscito ⭐`);
+    if(s.saltati) info.push(`Dettato bonus saltato`);
     if(info.length) c.append(el(`<div class="stat">${info.map(i=>`<span class="pill">${esc(i)}</span>`).join("")}</div>`));
+    const sb=Object.entries(s.sbagli||{}).filter(([k,v])=>v&&v.length);
+    if(sb.length){ const d=el(`<details open><summary>Dove ha sbagliato (${sb.length} ${sb.length===1?"esercizio":"esercizi"})</summary></details>`), ul=el(`<ul class="sbagli"></ul>`);
+      sb.forEach(([k,v])=>{const e=(t.esercizi||[])[k]; if(!e) return; const dom=e.q||e.it||(e.t==="dettato"?"Dettato: "+e.en:""), giusta=e.t==="scrivi"?e.r[0]:e.t==="scelta"?e.o[e.g]:e.t==="parla"?e.en:e.t==="dettato"?e.en:"";
+        ul.append(el(`<li><div>${md(dom)}</div><div class="no">Ha scritto: ${v.map(x=>"«"+esc(x)+"»").join(", ")}</div>${giusta?`<div class="si">Giusta: ${esc(giusta)}</div>`:""}</li>`))});
+      d.append(ul); c.append(d) }
     Object.entries(s.libere||{}).forEach(([k,v])=>{const e=(t.esercizi||[])[k]; c.append(el(`<div class="sol"><strong>${v.controllare?"⚠️ Da controllare — ":""}Ha scritto:</strong> ${esc(v.testo)}${e?`<br><span style="color:var(--muted)">Consegna: ${esc(e.q)}</span>`:""}</div>`))});
     if(t.soluzioni) c.append(el(`<details><summary>Soluzioni</summary><div class="sol">${md(t.soluzioni)}</div></details>`));
     const chk=el(`<label class="chk"><input type="checkbox" id="chk-${S.date}-${t.id}" ${s.controllato?"checked":""}> Controllato sul quaderno</label>`);
