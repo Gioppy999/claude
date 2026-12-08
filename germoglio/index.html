@@ -201,6 +201,9 @@ textarea.exin{width:100%;min-height:90px;font-size:1.05rem}
 .trad-fatte{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:4px;color:var(--leaf)}
 .foto-griglia{display:flex;flex-wrap:wrap;gap:8px}.foto-griglia img{width:120px;height:120px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
 .grandi-foto img{width:160px;height:160px}
+.scopri{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--sun-soft);border:2px solid var(--sun);border-radius:14px;padding:12px 14px}
+.scopri-box{max-width:640px}
+.scopri-testo{line-height:1.65;font-size:1.05rem}.scopri-testo p{margin:0 0 .8em}
 </style>
 
 <div class="wrap">
@@ -661,6 +664,39 @@ function bloccoVisivo(v){
   }
   return el(`<div></div>`);
 }
+/* ---------- «Scopri di più»: approfondimento di storia ---------- */
+function bottoneScopri(t){
+  const letto=st(S.date,t.id).scoperto;
+  const c=el(`<div class="scopri"><div><strong>🔍 Scopri di più</strong><p style="margin:.2em 0 0">${esc(t.approfondimento.titolo)}</p></div></div>`);
+  const b=el(`<button class="btn ${letto?"ghost":""}">${letto?"Rileggi":"Apri"}</button>`); b.onclick=()=>apriScopri(t); c.append(b); return c;
+}
+function leggiIt(paragrafi){
+  const T=S.cap.tts;
+  if(T){ T.speak(paragrafi.map(x=>({text:x,language:"it"})),{rate:.9}).catch(()=>{}); return }
+  if(!("speechSynthesis" in window)) return; speechSynthesis.cancel();
+  const v=(speechSynthesis.getVoices()||[]).find(x=>/^it/i.test(x.lang));
+  paragrafi.forEach(x=>{const u=new SpeechSynthesisUtterance(x); if(v)u.voice=v; u.lang="it-IT"; u.rate=.95; speechSynthesis.speak(u)});
+}
+function fermaLettura(){ try{S.cap.tts&&S.cap.tts.stop()}catch(e){} try{speechSynthesis.cancel()}catch(e){} }
+function apriScopri(t){
+  chiudiSpiega(); const A=t.approfondimento;
+  if(!st(S.date,t.id).scoperto) salva(S.date,t.id,{scoperto:true});
+  const par=String(A.testo).split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);
+  const box=el(`<div class="spiega-fondo" role="dialog" aria-modal="true" aria-label="Scopri di più"><div class="spiega scopri-box">
+    <div class="row" style="justify-content:space-between;align-items:center"><span class="sp-t" style="margin:0">🔍 Scopri di più</span><button class="btn ghost" data-a="chiudi" aria-label="Chiudi" style="padding:6px 12px">✕</button></div>
+    <h3 style="margin:0">${esc(A.titolo)}</h3>
+    <div class="row"><button class="btn ghost" data-a="leggi">🔊 Leggimelo</button><button class="btn ghost" data-a="stop">■ Basta</button></div>
+    <div class="scopri-testo">${par.map(x=>{ const L=x.split("\n"), testa=L.filter(r=>!/^\s*[-•]\s/.test(r)), lista=L.filter(r=>/^\s*[-•]\s/.test(r));
+      return (testa.length?`<p>${testa.map(r=>md(r)).join("<br>")}</p>`:"")+(lista.length?`<ul>${lista.map(r=>`<li>${md(r.replace(/^\s*[-•]\s/,""))}</li>`).join("")}</ul>`:"") }).join("")}</div>
+    ${A.domanda?`<div class="sp-qui"><span class="sp-t">Pensaci un po'…</span>${md(A.domanda)}</div>`:""}
+    <button class="btn" data-a="ok">Chiudi</button></div></div>`);
+  const chiudi=()=>{fermaLettura();chiudiSpiega()};
+  box.querySelector('[data-a="chiudi"]').onclick=chiudi; box.querySelector('[data-a="ok"]').onclick=chiudi;
+  box.querySelector('[data-a="leggi"]').onclick=()=>leggiIt(par.map(x=>x.replace(/\*\*/g,"").replace(/^- /gm,"")));
+  box.querySelector('[data-a="stop"]').onclick=fermaLettura;
+  box.onclick=ev=>{ if(ev.target===box) chiudi() };
+  document.body.append(box);
+}
 function chiudiSpiega(){document.querySelectorAll(".spiega-fondo").forEach(x=>x.remove())}
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape") chiudiSpiega()});
 function stelleTotali(){let n=0; Object.values(S.prog).forEach(d=>Object.values(d||{}).forEach(x=>{n+=(x&&x.stelle)||0})); return n}
@@ -908,6 +944,7 @@ function cardTappa(t,stato){ // stato: "fatta" | "ora" | "chiusa"
   const b=el(`<div class="body"></div>`); c.append(b);
   if(s.fatto){
     b.append(el(`<div class="msg ok">Tappa fatta! Ti è sembrata: ${FACCE[s.faccia]||"—"}.</div>`));
+    if(t.approfondimento) b.append(bottoneScopri(t));
     if(t.tipo==="quaderno") mostraLavoro(b,t,ui,true);
     else if(t.tipo==="app"&&t.quaderno) b.append(el(`<div class="consegna"><strong>Sul quaderno</strong>${mdT(t,t.quaderno.consegna)}</div>`));
     return c;
@@ -976,6 +1013,7 @@ function cardTappa(t,stato){ // stato: "fatta" | "ora" | "chiusa"
         }
         else if(!conFoto&&!ui.quadernoFatto){ const q=el(`<button class="btn">Ho finito sul quaderno</button>`); q.onclick=()=>{ui.quadernoFatto=true;render()}; b.append(q); return }
       } else b.append(el(`<div class="msg ok">Tutti gli esercizi giusti!</div>`));
+      if(t.approfondimento) b.append(bottoneScopri(t));
       faccine(b,t,{errori:errTappa(st(S.date,t.id))});
     });
     return c;
@@ -1079,6 +1117,7 @@ function vistaGrandi(){
     if(s.scritteInveceDiDette) info.push(`Frasi scritte invece che dette: ${s.scritteInveceDiDette}`);
     if(s.aiuto) info.push("Ha chiesto l'aiuto");
     const sq=st(S.date,t.id+"q"); if(t.quaderno&&t.quaderno.risultati) info.push(`Risultati del quaderno: ${Math.min(sq.ex||0,t.quaderno.risultati.length)} su ${t.quaderno.risultati.length} · errori: ${errTappa(sq)}`);
+    if(t.approfondimento) info.push(s.scoperto?"Ha letto «Scopri di più»":"«Scopri di più» non aperto");
     if(s.domande) info.push(`Ha aperto il «?» ${s.domande} ${s.domande===1?"volta":"volte"}`);
     if(s.stelle) info.push(`Dettato bonus riuscito ⭐`);
     if(s.saltati) info.push(`Dettato bonus saltato`);
