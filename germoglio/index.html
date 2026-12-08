@@ -1159,7 +1159,7 @@ function quiz(c,b,t,ui){
 /* ---------- vista Il cammino ---------- */
 function vistaCammino(){
   const w=el(`<div class="wrap" style="gap:14px"></div>`);
-  w.append(el(`<div><h2>Il cammino fino a giugno</h2><p style="color:var(--muted);margin:.3em 0 0">Cosa si impara mese per mese, seguendo il programma ministeriale di quarta. Le tappe ci sono tutti i giorni fino al 30 giugno: cinque nei giorni di scuola, tre più leggere nel fine settimana e nelle feste.</p></div>`));
+  w.append(el(`<div><h2>Il cammino fino a giugno</h2><p style="color:var(--muted);margin:.3em 0 0">Cosa si impara mese per mese, seguendo il programma ministeriale di quarta. Le tappe ci sono tutti i giorni fino al 30 giugno: cinque nei giorni di scuola, tre più leggere nel fine settimana. Nelle vacanze di Natale, di Pasqua e di giugno non ci sono argomenti nuovi: tre tappe al giorno per ripassare quello che hai già imparato.</p></div>`));
   const mese=MESI[parse(S.date).getMonth()];
   S.piano.programma.forEach(m=>{
     const now=m.mese.toLowerCase()===mese;

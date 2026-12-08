@@ -44,13 +44,18 @@ Fatto e già nel branch:
 - la serie 🔥 in alto e nell'album;
 - sito con `/api/claude` (Haiku 5.5) e `/api/foto`.
 
-In corso nella sessione cloud, che lo porterà a termine e farà il push:
-- **vacanze di solo ripasso** a Natale (24 dic–6 gen), a Pasqua (25–30 mar 2027) e a giugno (9–30).
-  - Gli argomenti nuovi che cadevano nelle vacanze vengono spostati nei giorni di scuola vicini.
-  - I fine settimana restano come sono.
-- Testo del Cammino (`germoglio/index.html`, intorno alla riga 1162). Oggi dice «tre più leggere nel fine settimana e nelle feste»; diventerà «nelle vacanze si ripassa».
-
-Prima di proseguire, controlla nel `git log` che ci sia il commit sulle vacanze.
+Fatto anche (anteprima versione 23):
+- **Vacanze di solo ripasso**: Natale (24 dic–6 gen), Pasqua (25–30 mar 2027), giugno (9–30). Tre tappe al giorno con temi «Ripasso: …». Il Cammino lo spiega.
+- Argomenti nuovi spostati nei giorni di scuola vicini:
+  - Babilonesi e i 60 minuti → 8 gennaio;
+  - Assiri: i messaggeri del re → 14 gennaio;
+  - il palloncino che si gonfia da solo → 22 gennaio;
+  - testo persuasivo «Mare o montagna?» → 24 maggio;
+  - «Cronaca: il gatto sul campanile» → 26 maggio.
+- `valida.py` segnala ancora:
+  - «risposta troppo lunga» sulle domande inglesi con `frase:true`: è normale;
+  - «tappa c non è lampo» il 24 e il 26 maggio: voluto, è il posto delle tappe spostate;
+  - due testi ripetuti, già presenti prima delle vacanze.
 
 ## Cosa resta da fare (in ordine)
 
