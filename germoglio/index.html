@@ -377,7 +377,28 @@ Rispondi solo con JSON: {"giusto": true oppure false, "problemi": ["..."]}`;
 // l'esempio mostrato serve per capire, non per copiarlo
 function simileEsempio(testo,esempio){ const L=x=>paroleNorm(x).filter(w=>w.length>3), A=L(testo), E=new Set(L(esempio)); if(!A.length||!E.size) return false;
   const daEs=A.filter(w=>E.has(w)).length; return daEs/A.length>=.6 && daEs/E.size>=.5 }
-async function correggiLibera(e,testo,visto){
+// inglese: frase completa e scritta bene
+function controllaFraseEn(v){ v=v.trim();
+  if(v.split(/\s+/).length<3) return "Rispondi con una frase completa in inglese, non con una parola sola.";
+  if(!/^[A-Z"«]/.test(v)) return "La frase deve iniziare con la lettera maiuscola.";
+  if(/(^|[^A-Za-z'’])i([^A-Za-z]|$)/.test(v)) return "In inglese «I» (io) si scrive sempre con la maiuscola: cercalo e correggilo.";
+  if(!/[.!?]["»]?$/.test(v)) return "Ricordati il punto alla fine della frase.";
+  return null }
+function stessaFraseEn(v,r){ const a=paroleEn(v).join(" "); return !!a&&(r||[]).some(x=>paroleEn(x).join(" ")===a) }
+async function diagnosiEn({domanda,riferimenti,testo,brano,criteri}){
+  const s=S.cap.sample; if(!s) return null;
+  const prompt=`Sei una maestra di inglese di quarta elementare in Italia (livello A1). Una bambina di 9 anni ha risposto in inglese a una domanda e deve scrivere una frase COMPLETA e CORRETTA.
+${brano?`Brano letto: """${brano.slice(0,1500)}"""\n`:""}Domanda: ${domanda}
+${riferimenti?`Risposte giuste di riferimento (NON rivelarle): ${JSON.stringify(riferimenti)}`:`Criteri: ${criteri}`}
+Risposta della bambina: """${testo}"""
+
+È giusta solo se: è una frase inglese completa (soggetto e verbo, salvo risposte brevi tipo "Yes, I do."), risponde davvero alla domanda con la stessa informazione dei riferimenti (o rispetta i criteri), e non ha errori di ortografia o grammatica. Sinonimi e costruzioni diverse vanno bene se corrette.
+Se non è giusta, elenca in italiano, con frasi brevissime rivolte a lei, CHE TIPO di errore c'è, senza dire la parola giusta e senza indicare dove: lei deve cercarlo da sola. Esempi: "C'è una parola scritta male: cercala e controlla le lettere.", "Manca la -s del verbo (he/she/it).", "Manca il verbo.", "Manca il soggetto: chi?", "Manca un articolo (a / the).", "L'ordine delle parole non è giusto.", "Hai scritto una parola in italiano.", "La risposta non è quella del testo: rileggi il brano.", "Il verbo deve essere al passato.". Massimo 3 voci.
+Rispondi solo con JSON: {"giusto": true oppure false, "problemi": ["..."]}`;
+  try{ const r=await s.json(prompt,{modelTier:"quick",cache:false}); if(!r||typeof r.giusto!=="boolean") return null;
+    return {giusto:r.giusto&&!(r.problemi||[]).length,problemi:(r.problemi||[]).map(String).slice(0,3)} }catch(x){ return null }
+}
+async function correggiLibera(e,testo,visto,inglese){
   if(visto&&e.esempio&&simileEsempio(testo,e.esempio)) return {giusto:false,commento:"Questa frase è troppo simile all'esempio. L'esempio serve per capire come si fa: ora scrivi la TUA risposta, con parole tue."};
   if(e.chiave){
     const r=controllaChiave(e.chiave,testo,e.min,{esempio:e.esempio},e.q);
@@ -388,6 +409,8 @@ async function correggiLibera(e,testo,visto){
     if(r.giusto&&d.giusto) return {giusto:true};
     return {giusto:false,commento:d.problemi.length?d.problemi:(r.commento)};
   }
+  if(inglese){ const m=controllaFraseEn(testo); if(m) return {giusto:false,commento:m};
+    const d=await diagnosiEn({domanda:e.q,criteri:e.criteri,testo}); if(d) return d.giusto?{giusto:true}:{giusto:false,commento:d.problemi.length?d.problemi:"Non è ancora giusta: ricontrolla ogni parola."} }
   const s=S.cap.sample;
   if(!s) return {giusto:true,daControllare:true,commento:"Qui il correttore non c'è: la tua risposta la controlla un grande."};
   const prompt=`Sei un maestro di quarta elementare in Italia e correggi la risposta scritta di una bambina di 9 anni.
@@ -446,6 +469,23 @@ function esercizi(b,t,ui,fine){
     if(risposta!=null){ sb[i]=[...(sb[i]||[]),String(risposta).trim().slice(0,160)].slice(-6) } salva(S.date,t.id,{err:e2,sbagli:sb}) };
   const aiuto=e.aiuto||t.aiuto;
 
+  if(e.t==="scrivi"&&e.frase){
+    b.append(el(`<div class="exq">${mdT(t,e.q)}</div>`));
+    b.append(el(`<p class="piccolo">Rispondi in inglese con una <strong>frase completa</strong>: maiuscola all'inizio, punto alla fine, ogni parola scritta giusta.</p>`));
+    if(err>=3){ const w=e.r[0].split(/\s+/), n=Math.min(w.length-1,Math.ceil(w.length/2)); b.append(el(`<div class="aiuto"><strong>Inizia così:</strong> ${esc(w.slice(0,n).join(" "))} …</div>`)) }
+    if(u.msg) b.append(msgBox(u.msg));
+    const f=el(`<form class="risp"></form>`), inp=campo(u,"riga",`id="ex-input" aria-label="La tua risposta" placeholder="Write here"`), bt=el(`<button class="btn" type="submit">${u.attesa?"Sto correggendo…":"Controlla"}</button>`);
+    f.append(inp,bt); if(u.attesa) bt.disabled=true; else conBlocco(bt,u,"Controlla");
+    f.onsubmit=async ev=>{ev.preventDefault(); if(bloccato(u)||u.attesa) return; const v=inp.value.trim(); if(!v) return;
+      const loc=controllaFraseEn(v);
+      if(loc){ u.msg=loc; sbaglia(v); return }
+      if(stessaFraseEn(v,e.r)) return ok({});
+      let d=null; if(S.cap.sample){ u.attesa=true; render(); d=await diagnosiEn({domanda:e.q,riferimenti:e.r,testo:v,brano:t.testo}); u.attesa=false }
+      if(d&&d.giusto) return ok({});
+      u.msg=d&&d.problemi.length?d.problemi:"Non è ancora giusta. Controlla che risponda alla domanda e che ogni parola sia scritta bene.";
+      sbaglia(v) };
+    b.append(f); return;
+  }
   if(e.t==="scrivi"){
     b.append(el(`<div class="exq">${mdT(t,e.q)}</div>`));
     const mate=t.materia==="matematica";
@@ -478,7 +518,7 @@ function esercizi(b,t,ui,fine){
     if(u.attesa){bt.disabled=true} else conBlocco(bt,u,"Controlla");
     bt.onclick=async()=>{ if(u.attesa||bloccato(u)) return; const v=inp.value.trim(); const n=v.split(/\s+/).filter(Boolean).length;
       if(n<(e.min||3)){ u.msg=`Hai scritto ${n} parole: ne servono almeno ${e.min||3}.`; render(); return }
-      u.attesa=true; render(); const r=await correggiLibera(e,v,err>=(e.chiave?3:2)); u.attesa=false;
+      u.attesa=true; render(); const r=await correggiLibera(e,v,err>=(e.chiave?3:2),t.materia==="inglese"); u.attesa=false;
       const cur=st(S.date,t.id), lib={...(cur.libere||{})}; lib[i]={testo:v,controllare:!!r.daControllare||(err>=2&&!e.chiave)};
       if(r.giusto) ok({libere:lib}, r.commento||"Giusto!");
       else if(err>=2&&!e.chiave){ lib[i].controllare=true; ok({libere:lib},"La correggete insieme a un grande. Ora avanti!") }
