@@ -334,19 +334,22 @@ function avviaMicrofono(u,finito){
 }
 function mostraSentito(u){const x=document.getElementById("sentito"); if(x) x.textContent=(u.sentito||"")+(u.parziale?" "+u.parziale:"")||"…"}
 function minNorm(x){return String(x||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")}
-function controllaChiave(chiave,testo,min,frase){
-  const v=testo.trim(), n=minNorm(v), parole=v.split(/\s+/).filter(Boolean).length;
+function paroleNorm(x){return minNorm(x).match(/[a-z0-9]+/g)||[]}
+function controllaChiave(chiave,testo,min,frase,domanda){
+  const v=testo.trim(), T=paroleNorm(v), tj=" "+T.join(" ")+" ", parole=v.split(/\s+/).filter(Boolean).length;
   if(min&&parole<min) return {giusto:false,commento:`Hai scritto ${parole} parole: ne servono almeno ${min}. Scrivi una frase completa.`};
   if(frase!==false){
     if(!/^[A-ZÀ-ÖØ-Þ«"]/.test(v)) return {giusto:false,commento:"La frase deve iniziare con la lettera maiuscola."};
     if(!/[.!?»"]$/.test(v)) return {giusto:false,commento:"Ricordati il punto alla fine della frase."};
   }
-  const manca=(chiave||[]).filter(g=>!g.some(x=>n.includes(minNorm(x))));
+  if(domanda){ const D=new Set(paroleNorm(domanda)), lunghe=T.filter(w=>w.length>3); if(lunghe.length&&lunghe.filter(w=>D.has(w)).length/lunghe.length>=.8) return {giusto:false,commento:"Hai quasi copiato la domanda: rispondi con parole tue."} }
+  const c=k=>{const m=minNorm(k).trim(); return /\s/.test(m)? tj.includes(" "+m) : T.some(w=>w.startsWith(m))};
+  const manca=(chiave||[]).filter(g=>!g.some(c));
   if(manca.length) return {giusto:false,commento:manca.length>1?"Mancano alcune informazioni importanti. Rileggi e prova a spiegare meglio.":"Manca ancora un'informazione importante. Rileggi e completa la risposta."};
   return {giusto:true};
 }
 async function correggiLibera(e,testo){
-  if(e.chiave) return controllaChiave(e.chiave,testo,e.min,true);
+  if(e.chiave) return controllaChiave(e.chiave,testo,e.min,true,e.q);
   const s=S.cap.sample;
   if(!s) return {giusto:true,daControllare:true,commento:"Qui il correttore non c'è: la tua risposta la controlla un grande."};
   const prompt=`Sei un maestro di quarta elementare in Italia e correggi la risposta scritta di una bambina di 9 anni.
