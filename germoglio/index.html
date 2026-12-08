@@ -374,7 +374,11 @@ Rispondi solo con JSON: {"giusto": true oppure false, "problemi": ["..."]}`;
   try{ const r=await s.json(prompt,{modelTier:"quick",cache:false}); if(!r||typeof r.giusto!=="boolean") return null;
     return {giusto:r.giusto&&!(r.problemi||[]).length,problemi:(r.problemi||[]).map(String).slice(0,4)} }catch(x){ return null }
 }
-async function correggiLibera(e,testo){
+// l'esempio mostrato serve per capire, non per copiarlo
+function simileEsempio(testo,esempio){ const L=x=>paroleNorm(x).filter(w=>w.length>3), A=L(testo), E=new Set(L(esempio)); if(!A.length||!E.size) return false;
+  const daEs=A.filter(w=>E.has(w)).length; return daEs/A.length>=.6 && daEs/E.size>=.5 }
+async function correggiLibera(e,testo,visto){
+  if(visto&&e.esempio&&simileEsempio(testo,e.esempio)) return {giusto:false,commento:"Questa frase è troppo simile all'esempio. L'esempio serve per capire come si fa: ora scrivi la TUA risposta, con parole tue."};
   if(e.chiave){
     const r=controllaChiave(e.chiave,testo,e.min,{esempio:e.esempio},e.q);
     if(!r.giusto&&!r.manca) return r;               // maiuscola, punto, parole, copia: messaggio già preciso
@@ -469,12 +473,12 @@ function esercizi(b,t,ui,fine){
     b.append(el(`<div class="exq">${mdT(t,e.q)}</div>`));
     b.append(el(`<p class="piccolo">Scrivi almeno ${e.min||3} parole. Ricontrolla le doppie, gli accenti e il punto finale.</p>`));
     if(u.msg) b.append(msgBox(u.msg));
-    if(err>=(e.chiave?3:2)) b.append(el(`<div class="aiuto"><strong>Un esempio:</strong> ${esc(e.esempio)} (scrivi una frase tua)</div>`));
+    if(err>=(e.chiave?3:2)) b.append(el(`<div class="aiuto"><strong>Un esempio:</strong> ${esc(e.esempio)} <br><em>Non copiarlo: serve solo per capire. Se lo copi, la risposta non vale.</em></div>`));
     const inp=campo(u,"area",`id="ex-input" aria-label="La tua frase"`), bt=el(`<button class="btn">${u.attesa?"Sto correggendo…":"Controlla"}</button>`);
     if(u.attesa){bt.disabled=true} else conBlocco(bt,u,"Controlla");
     bt.onclick=async()=>{ if(u.attesa||bloccato(u)) return; const v=inp.value.trim(); const n=v.split(/\s+/).filter(Boolean).length;
       if(n<(e.min||3)){ u.msg=`Hai scritto ${n} parole: ne servono almeno ${e.min||3}.`; render(); return }
-      u.attesa=true; render(); const r=await correggiLibera(e,v); u.attesa=false;
+      u.attesa=true; render(); const r=await correggiLibera(e,v,err>=(e.chiave?3:2)); u.attesa=false;
       const cur=st(S.date,t.id), lib={...(cur.libere||{})}; lib[i]={testo:v,controllare:!!r.daControllare||(err>=2&&!e.chiave)};
       if(r.giusto) ok({libere:lib}, r.commento||"Giusto!");
       else if(err>=2&&!e.chiave){ lib[i].controllare=true; ok({libere:lib},"La correggete insieme a un grande. Ora avanti!") }
