@@ -196,6 +196,11 @@ textarea.exin{width:100%;min-height:90px;font-size:1.05rem}
 .linea-svg .salto{fill:none;stroke:var(--warn);stroke-width:2}
 .linea-svg text.seg{fill:var(--warn);font-weight:800}
 .prova-ban{display:flex;flex-direction:column;gap:8px}.prova-ban .btn{padding:6px 12px;font-size:.9rem}
+.storia-en{background:var(--bg);border-radius:12px;padding:10px 12px;line-height:1.7}
+.storia-en p{margin:.3em 0 0}.storia-en .fatta{color:var(--muted)}.storia-en .ora{background:var(--sun-soft);border-radius:4px;padding:1px 2px}
+.trad-fatte{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:4px;color:var(--leaf)}
+.foto-griglia{display:flex;flex-wrap:wrap;gap:8px}.foto-griglia img{width:120px;height:120px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.grandi-foto img{width:160px;height:160px}
 </style>
 
 <div class="wrap">
@@ -285,7 +290,7 @@ if("speechSynthesis" in window){ speechSynthesis.getVoices(); speechSynthesis.on
 S.cap={};
 async function capacita(){
   if(!window.claude) return;
-  await Promise.all(["tts","dictation","sample"].map(async n=>{try{S.cap[n]=await window.claude.use(n)}catch(e){S.cap[n]=null}}));
+  await Promise.all(["tts","dictation","sample","assets"].map(async n=>{try{S.cap[n]=await window.claude.use(n)}catch(e){S.cap[n]=null}}));
   render();
 }
 // i grandi possono scegliere la voce in «Grandi»; senza scelta: voce femminile del dispositivo, poi Claude
@@ -328,7 +333,20 @@ function avviaMicrofono(u,finito){
   try{ r.start() }catch(e){ u.ascolto=false; finito([],"errore") }
 }
 function mostraSentito(u){const x=document.getElementById("sentito"); if(x) x.textContent=(u.sentito||"")+(u.parziale?" "+u.parziale:"")||"…"}
+function minNorm(x){return String(x||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")}
+function controllaChiave(chiave,testo,min,frase){
+  const v=testo.trim(), n=minNorm(v), parole=v.split(/\s+/).filter(Boolean).length;
+  if(min&&parole<min) return {giusto:false,commento:`Hai scritto ${parole} parole: ne servono almeno ${min}. Scrivi una frase completa.`};
+  if(frase!==false){
+    if(!/^[A-ZÀ-ÖØ-Þ«"]/.test(v)) return {giusto:false,commento:"La frase deve iniziare con la lettera maiuscola."};
+    if(!/[.!?»"]$/.test(v)) return {giusto:false,commento:"Ricordati il punto alla fine della frase."};
+  }
+  const manca=(chiave||[]).filter(g=>!g.some(x=>n.includes(minNorm(x))));
+  if(manca.length) return {giusto:false,commento:manca.length>1?"Mancano alcune informazioni importanti. Rileggi e prova a spiegare meglio.":"Manca ancora un'informazione importante. Rileggi e completa la risposta."};
+  return {giusto:true};
+}
 async function correggiLibera(e,testo){
+  if(e.chiave) return controllaChiave(e.chiave,testo,e.min,true);
   const s=S.cap.sample;
   if(!s) return {giusto:true,daControllare:true,commento:"Qui il correttore non c'è: la tua risposta la controlla un grande."};
   const prompt=`Sei un maestro di quarta elementare in Italia e correggi la risposta scritta di una bambina di 9 anni.
@@ -389,14 +407,15 @@ function esercizi(b,t,ui,fine){
 
   if(e.t==="scrivi"){
     b.append(el(`<div class="exq">${mdT(t,e.q)}</div>`));
-    if(err>=3) b.append(el(`<div class="aiuto"><strong>La risposta giusta è:</strong> ${esc(e.r[0])}. Ora scrivila tu.</div>`));
-    else if(err>=2&&aiuto) b.append(el(`<div class="aiuto">${mdT(t,aiuto)}</div>`));
+    const mate=t.materia==="matematica";
+    if(!mate&&err>=3) b.append(el(`<div class="aiuto"><strong>La risposta giusta è:</strong> ${esc(e.r[0])}. Ora scrivila tu.</div>`));
+    else if(!mate&&err>=2&&aiuto) b.append(el(`<div class="aiuto">${mdT(t,aiuto)}</div>`));
     if(u.msg) b.append(el(`<div class="msg warn">${esc(u.msg)}</div>`));
     const num=(e.r||[]).every(x=>comeNumero(x)!==null);
     const f=el(`<form class="risp"></form>`), inp=campo(u,"riga",`id="ex-input" aria-label="La tua risposta" ${num?'inputmode="decimal"':""} placeholder="Scrivi qui"`), bt=el(`<button class="btn" type="submit">Controlla</button>`);
     f.append(inp,bt); conBlocco(bt,u,"Controlla");
     f.onsubmit=ev=>{ev.preventDefault(); if(bloccato(u)) return; const v=inp.value; if(!v.trim()) return;
-      if(giustaIt(v,e.r)) ok({}); else { u.msg=/q$/.test(t.id)?`«${v.trim()}» non è giusto. Ricontrolla sul quaderno, correggi e riscrivi il risultato.`:`«${v.trim()}» non è giusto. Rileggi e riprova.`; u.val=""; sbaglia(v) } };
+      if(giustaIt(v,e.r)) ok({}); else { u.msg=/q$/.test(t.id)?`«${v.trim()}» non è giusto. Ricontrolla sul quaderno, rifai il calcolo e riscrivi il risultato.`:mate?`«${v.trim()}» non è giusto. Rifai il calcolo con calma e riprova.`:/q$/.test(t.id)?`«${v.trim()}» non è giusto. Ricontrolla sul quaderno, correggi e riscrivi il risultato.`:`«${v.trim()}» non è giusto. Rileggi e riprova.`; u.val=""; sbaglia(v) } };
     b.append(f); return;
   }
   if(e.t==="scelta"){
@@ -413,16 +432,45 @@ function esercizi(b,t,ui,fine){
     b.append(el(`<div class="exq">${mdT(t,e.q)}</div>`));
     b.append(el(`<p class="piccolo">Scrivi almeno ${e.min||3} parole. Ricontrolla le doppie, gli accenti e il punto finale.</p>`));
     if(u.msg) b.append(el(`<div class="msg warn">${esc(u.msg)}</div>`));
-    if(err>=2) b.append(el(`<div class="aiuto"><strong>Un esempio:</strong> ${esc(e.esempio)} (scrivi una frase tua)</div>`));
+    if(err>=(e.chiave?3:2)) b.append(el(`<div class="aiuto"><strong>Un esempio:</strong> ${esc(e.esempio)} (scrivi una frase tua)</div>`));
     const inp=campo(u,"area",`id="ex-input" aria-label="La tua frase"`), bt=el(`<button class="btn">${u.attesa?"Sto correggendo…":"Controlla"}</button>`);
     if(u.attesa){bt.disabled=true} else conBlocco(bt,u,"Controlla");
     bt.onclick=async()=>{ if(u.attesa||bloccato(u)) return; const v=inp.value.trim(); const n=v.split(/\s+/).filter(Boolean).length;
       if(n<(e.min||3)){ u.msg=`Hai scritto ${n} parole: ne servono almeno ${e.min||3}.`; render(); return }
       u.attesa=true; render(); const r=await correggiLibera(e,v); u.attesa=false;
-      const cur=st(S.date,t.id), lib={...(cur.libere||{})}; lib[i]={testo:v,controllare:!!r.daControllare||err>=2};
+      const cur=st(S.date,t.id), lib={...(cur.libere||{})}; lib[i]={testo:v,controllare:!!r.daControllare||(err>=2&&!e.chiave)};
       if(r.giusto) ok({libere:lib}, r.commento||"Giusto!");
-      else if(err>=2){ lib[i].controllare=true; ok({libere:lib},"La correggete insieme a un grande. Ora avanti!") }
+      else if(err>=2&&!e.chiave){ lib[i].controllare=true; ok({libere:lib},"La correggete insieme a un grande. Ora avanti!") }
       else { u.msg=r.commento||"Non è ancora giusta: rileggi la consegna e riprova."; sbaglia(v) } };
+    b.append(inp,bt); return;
+  }
+  if(e.t==="traduci"){ // traduce una storia inglese frase per frase
+    const F=e.frasi, cur=st(S.date,t.id), fatte=((cur.trad||{})[i])||[], k=fatte.length;
+    b.append(el(`<div class="exq">Traduci la storia in italiano, una frase alla volta</div>`));
+    b.append(el(`<p class="piccolo" style="margin:0">Tocca le parole inglesi per sapere cosa vogliono dire. Poi scrivi la frase in un italiano che abbia senso: in inglese l'ordine delle parole a volte è diverso!</p>`));
+    const storia=el(`<div class="storia-en"><strong>${mdEn(e.titolo)}</strong><p>${F.map((f,j)=>`<span class="${j<k?"fatta":j===k?"ora":""}">${mdEn(f.en)}</span>`).join(" ")}</p></div>`);
+    b.append(storia, pulsantiAscolta(F.map(f=>f.en).join(" "),"Ascolta la storia"));
+    if(fatte.length){ const ol=el(`<ol class="trad-fatte"></ol>`); fatte.forEach(x=>ol.append(el(`<li>${esc(x)}</li>`))); b.append(ol) }
+    const f=F[k];
+    b.append(el(`<div class="frase-en" style="margin-top:6px">${k+1}/${F.length} · ${mdEn(f.en)}</div>`));
+    if(u.msg) b.append(el(`<div class="msg warn">${esc(u.msg)}</div>`));
+    if(err>=3) b.append(el(`<div class="aiuto"><strong>Aiuto:</strong> nella tua frase devono esserci queste idee: ${esc(f.chiave.map(g=>g[0]).join(", "))}.</div>`));
+    const inp=campo(u,"area",`id="ex-input" aria-label="La tua traduzione" rows="2" placeholder="Scrivi qui la frase in italiano"`), bt=el(`<button class="btn">${u.attesa?"Controllo…":"Controlla"}</button>`);
+    if(u.attesa) bt.disabled=true; else conBlocco(bt,u,"Controlla");
+    bt.onclick=async()=>{ if(u.attesa||bloccato(u)) return; const v=inp.value.trim(); if(!v) return;
+      let r=controllaChiave(f.chiave,v,0,true);
+      if(r.giusto&&S.cap.sample){ u.attesa=true; render();
+        try{ const c=await S.cap.sample.json(`Una bambina italiana di 9 anni traduce dall'inglese all'italiano.
+Frase inglese: "${f.en}"
+Traduzione di riferimento: "${f.it}"
+Traduzione della bambina: """${v}"""
+La sua traduzione ha senso in italiano e dice la stessa cosa (anche con parole diverse)? Sii giusto ma non pignolo: accetta sinonimi e piccole differenze; boccia se l'ordine delle parole non ha senso in italiano o se il significato cambia o manca un pezzo.
+Rispondi solo con JSON: {"giusto": true oppure false, "commento": "una frase semplice rivolta a lei, senza scrivere la traduzione al posto suo"}`,{modelTier:"quick",cache:false});
+          if(c&&c.giusto===false) r={giusto:false,commento:String(c.commento||"La frase in italiano non ha ancora senso: riprova.")} }catch(x){}
+        u.attesa=false }
+      if(r.giusto){ const tr={...(st(S.date,t.id).trad||{})}; tr[i]=[...fatte,v]; u.val=""; u.msg=null;
+        if(tr[i].length>=F.length) ok({trad:tr},"Bravissima! Hai tradotto tutta la storia."); else { ui.flash="Giusto! Ora la frase dopo."; salva(S.date,t.id,{trad:tr}) } }
+      else { u.msg=r.commento; sbaglia(v) } };
     b.append(inp,bt); return;
   }
   if(e.t==="dettato"){ // facoltativo: se ci riesce vince una stellina
@@ -496,6 +544,33 @@ function esercizi(b,t,ui,fine){
   b.append(el(`<p>Esercizio non riconosciuto.</p>`));
   const sk=el(`<button class="btn ghost">Avanti</button>`); sk.onclick=()=>ok({}); b.append(sk);
 }
+/* ---------- la foto del quaderno: resta salvata per i grandi ---------- */
+function riduciFoto(file,lato,qualita){ return new Promise((ok,ko)=>{ const img=new Image(), u=URL.createObjectURL(file);
+  img.onload=()=>{ const k=Math.min(1,lato/Math.max(img.width,img.height)), c=document.createElement("canvas"); c.width=Math.round(img.width*k); c.height=Math.round(img.height*k);
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(u); c.toBlob(b=>b?ok({blob:b,dataUrl:()=>c.toDataURL("image/jpeg",qualita)}):ko(new Error("foto")),"image/jpeg",qualita) };
+  img.onerror=()=>ko(new Error("foto")); img.src=u }) }
+async function salvaFoto(t,file){
+  const cur=st(S.date,t.id), lista=[...(cur.foto||[])];
+  if(S.cap.assets){ try{ const r=await riduciFoto(file,1600,.8); const a=await S.cap.assets.upload(r.blob); lista.push({id:a.id,url:a.url,quando:new Date().toISOString()}); return salva(S.date,t.id,{foto:lista}) }catch(e){} }
+  const r=await riduciFoto(file,900,.6); lista.push({url:r.dataUrl(),quando:new Date().toISOString()}); return salva(S.date,t.id,{foto:lista});
+}
+function urlFoto(f){ return f.url&&(/^https:\/\//.test(f.url)||/^\/_blob\//.test(f.url)||/^data:image\/jpeg;base64,/.test(f.url))?f.url:(f.id?"/_blob/"+f.id:"") }
+function fotoQuaderno(b,t,ui){
+  const foto=st(S.date,t.id).foto||[];
+  if(ui.fotoOk&&foto.length) return true;
+  b.append(el(`<div class="step-label">4 · Fai la foto al quaderno</div>`));
+  b.append(el(`<p class="piccolo" style="margin:0">Quando hai finito, fotografa la pagina: la foto resta salvata e mamma e papà la controllano.</p>`));
+  if(foto.length){ const g=el(`<div class="foto-griglia"></div>`); foto.forEach(f=>{const x=urlFoto(f); if(x) g.append(el(`<img src="${esc(x)}" alt="Foto del quaderno">`))}); b.append(g) }
+  if(ui.fotoMsg) b.append(el(`<div class="msg warn">${esc(ui.fotoMsg)}</div>`));
+  const r=el(`<div class="row"></div>`);
+  const lab=el(`<label class="btn ${foto.length?"ghost":""}">${ui.caricando?"Salvo la foto…":foto.length?"📷 Aggiungi un'altra foto":"📷 Fai la foto del quaderno"}<input type="file" accept="image/*" capture="environment" hidden></label>`);
+  lab.querySelector("input").onchange=async ev=>{ const f=ev.target.files&&ev.target.files[0]; if(!f) return; ui.caricando=true; ui.fotoMsg=null; render();
+    try{ await salvaFoto(t,f) }catch(e){ ui.fotoMsg="Non sono riuscita a salvare la foto. Riprova." } ui.caricando=false; render() };
+  r.append(lab);
+  if(foto.length){ const v=el(`<button class="btn">Ho finito sul quaderno</button>`); v.onclick=()=>{ui.fotoOk=true;render()}; r.append(v) }
+  b.append(r); return false;
+}
+
 /* ---------- il «?»: come si fa ---------- */
 const MAT_METODO=["matematica"];
 function haSpiega(t,e){ if(e.t==="parla") return !!t.lezione; return !!(e.spiega||t.lezione||t.visivo||e.aiuto||(S.cap.sample&&MAT_METODO.includes(t.materia)&&e.t!=="libera")) }
@@ -508,16 +583,17 @@ function apriSpiega(t,e,i){
     <div class="corpo"></div>
     <button class="btn" data-a="ok">Ho capito: provo!</button></div></div>`);
   const corpo=box.querySelector(".corpo");
-  if(e.spiega) corpo.append(el(`<div class="sp-qui"><span class="sp-t">Per questo esercizio</span><div>${mdT(t,e.spiega)}</div></div>`));
+  // in matematica niente spiegazione dell'esercizio (sarebbe la soluzione): solo regola ed esempio simile
+  if(e.spiega&&t.materia!=="matematica") corpo.append(el(`<div class="sp-qui"><span class="sp-t">Per questo esercizio</span><div>${mdT(t,e.spiega)}</div></div>`));
   if(t.lezione) corpo.append(el(`<div class="sp-lez"><span class="sp-t">La regola, con un esempio</span><div>${mdT(t,t.lezione).replace(/\n/g,"<br>")}</div></div>`));
   if(t.visivo&&t.visivo.length){ const vb=el(`<div class="sp-vis"><span class="sp-t">Guarda come si fa</span></div>`); vb.append(visivo(t.visivo)); corpo.append(vb) }
-  if(!e.spiega&&!t.lezione){
+  if(!(e.spiega&&t.materia!=="matematica")&&!t.lezione&&!(t.visivo&&t.visivo.length)){
     const k=S.date+t.id+i;
     if(S.spiegaCache[k]) corpo.append(el(`<div class="sp-lez">${md(S.spiegaCache[k]).replace(/\n/g,"<br>")}</div>`));
     else if(S.cap.sample&&e.t!=="libera"){
       const att=el(`<p class="piccolo">Un momento, preparo la spiegazione…</p>`); corpo.append(att);
       const prompt=`Sei una maestra di quarta elementare. Una bambina di 9 anni deve fare questo esercizio di ${t.materia}: «${e.q||e.it||""}».
-Spiegale il METODO per farlo, con passi numerati e frasi corte, e un esempio svolto con numeri o parole DIVERSI. NON dare la risposta di questo esercizio. Massimo 110 parole, niente emoji.
+Spiegale il METODO per questo tipo di esercizio, con passi numerati e frasi corte, e un esempio svolto con numeri, oggetti e situazione DIVERSI. NON dare la risposta e NON dire quali operazioni fare con i dati di questo esercizio: deve capirlo lei dall'esempio. Massimo 110 parole, niente emoji.
 Rispondi solo con JSON: {"spiegazione":"testo, con \\n per andare a capo"}`;
       S.cap.sample.json(prompt,{modelTier:"quick",cache:true}).then(r=>{ const x=String((r&&r.spiegazione)||""); if(!x) throw 0; S.spiegaCache[k]=x; att.replaceWith(el(`<div class="sp-lez">${md(x).replace(/\n/g,"<br>")}</div>`)) })
         .catch(()=>{ att.replaceWith(el(`<div class="sp-lez">${mdT(t,e.aiuto||t.aiuto||"Rileggi la domanda parola per parola e prova a ragionare con un esempio più piccolo.")}</div>`)) });
@@ -882,10 +958,12 @@ function cardTappa(t,stato){ // stato: "fatta" | "ora" | "chiusa"
         b.append(el(`<div class="consegna"><strong>Sul quaderno</strong>${mdT(t,t.quaderno.consegna)}</div>`));
         if(t.quaderno.passi&&t.quaderno.passi.length){const ol=el(`<ol class="passi"></ol>`); t.quaderno.passi.forEach(p=>ol.append(el(`<li>${mdT(t,p)}</li>`))); b.append(ol)}
         if(t.aiuto){ if(ui.aiuto) b.append(el(`<div class="aiuto">${mdT(t,t.aiuto)}</div>`)); else {const a=el(`<button class="btn ghost">Non ho capito: dammi un aiuto</button>`);a.onclick=()=>{ui.aiuto=true;salva(S.date,t.id,{aiuto:true})};b.append(a)} }
-        const R=t.quaderno.risultati;
+        const conFoto=!!t.quaderno.foto||t.materia!=="matematica";
+        if(conFoto&&!fotoQuaderno(b,t,ui)) return;
+        const R=(t.quaderno.risultati||[]).filter(x=>!(conFoto&&x.t==="libera"));
         if(R&&R.length){ // prima di andare avanti scrive i risultati del quaderno: se sono sbagliati ricontrolla e corregge
           const sq=st(S.date,t.id+"q");
-          if(!ui.quadernoFatto&&!(sq.ex>0)){ const q=el(`<button class="btn">Ho finito sul quaderno: scrivo i risultati</button>`); q.onclick=()=>{ui.quadernoFatto=true;render()}; b.append(q); return }
+          if(!conFoto&&!ui.quadernoFatto&&!(sq.ex>0)){ const q=el(`<button class="btn">Ho finito sul quaderno: scrivo i risultati</button>`); q.onclick=()=>{ui.quadernoFatto=true;render()}; b.append(q); return }
           b.append(el(`<div class="step-label">4 · Scrivi qui i risultati del quaderno</div>`));
           b.append(el(`<p class="piccolo" style="margin:0">Se un risultato non è giusto, ricontrolla il lavoro sul quaderno, correggilo e poi riscrivilo qui.</p>`));
           const tq={...t,id:t.id+"q",esercizi:R}, uq=ui.q||(ui.q={});
@@ -893,7 +971,7 @@ function cardTappa(t,stato){ // stato: "fatta" | "ora" | "chiusa"
           if(!finito) return;
           b.append(el(`<div class="msg ok">Risultati del quaderno giusti!</div>`));
         }
-        else if(!ui.quadernoFatto){ const q=el(`<button class="btn">Ho finito sul quaderno</button>`); q.onclick=()=>{ui.quadernoFatto=true;render()}; b.append(q); return }
+        else if(!conFoto&&!ui.quadernoFatto){ const q=el(`<button class="btn">Ho finito sul quaderno</button>`); q.onclick=()=>{ui.quadernoFatto=true;render()}; b.append(q); return }
       } else b.append(el(`<div class="msg ok">Tutti gli esercizi giusti!</div>`));
       faccine(b,t,{errori:errTappa(st(S.date,t.id))});
     });
@@ -1004,9 +1082,11 @@ function vistaGrandi(){
     if(info.length) c.append(el(`<div class="stat">${info.map(i=>`<span class="pill">${esc(i)}</span>`).join("")}</div>`));
     const sb=[...Object.entries(s.sbagli||{}).map(([k,v])=>[k,v,(t.esercizi||[])[k]]),...Object.entries(sq.sbagli||{}).map(([k,v])=>[k,v,((t.quaderno||{}).risultati||[])[k]])].filter(([k,v])=>v&&v.length);
     if(sb.length){ const d=el(`<details open><summary>Dove ha sbagliato (${sb.length} ${sb.length===1?"esercizio":"esercizi"})</summary></details>`), ul=el(`<ul class="sbagli"></ul>`);
-      sb.forEach(([k,v,e])=>{ if(!e) return; const dom=e.q||e.it||(e.t==="dettato"?"Dettato: "+e.en:""), giusta=e.t==="scrivi"?e.r[0]:e.t==="scelta"?e.o[e.g]:e.t==="parla"?e.en:e.t==="dettato"?e.en:"";
+      sb.forEach(([k,v,e])=>{ if(!e) return; const dom=e.q||e.it||(e.t==="dettato"?"Dettato: "+e.en:"")||(e.t==="traduci"?"Traduzione: "+e.titolo:""), giusta=e.t==="scrivi"?e.r[0]:e.t==="scelta"?e.o[e.g]:e.t==="parla"?e.en:e.t==="dettato"?e.en:"";
         ul.append(el(`<li><div>${md(dom)}</div><div class="no">Ha scritto: ${v.map(x=>"«"+esc(x)+"»").join(", ")}</div>${giusta?`<div class="si">Giusta: ${esc(giusta)}</div>`:""}</li>`))});
       d.append(ul); c.append(d) }
+    if((s.foto||[]).length){ const g=el(`<div class="foto-griglia grandi-foto"></div>`); s.foto.forEach(f=>{const x=urlFoto(f); if(x){const a=el(`<a href="${esc(x)}" target="_blank" rel="noopener"><img src="${esc(x)}" alt="Foto del quaderno"></a>`); g.append(a)}}); c.append(el(`<strong style="font-size:.9rem">Foto del quaderno</strong>`)); c.append(g) }
+    Object.entries(s.trad||{}).forEach(([k,v])=>{const e=(t.esercizi||[])[k]; if(!e||!e.frasi) return; c.append(el(`<details><summary>Traduzione: ${esc(e.titolo)}</summary><ol class="trad-fatte">${v.map((x,j)=>`<li>${esc(x)}<br><span style="color:var(--muted)">${esc(e.frasi[j]?e.frasi[j].en:"")}</span></li>`).join("")}</ol></details>`))});
     Object.entries(s.libere||{}).forEach(([k,v])=>{const e=(t.esercizi||[])[k]; c.append(el(`<div class="sol"><strong>${v.controllare?"⚠️ Da controllare — ":""}Ha scritto:</strong> ${esc(v.testo)}${e?`<br><span style="color:var(--muted)">Consegna: ${esc(e.q)}</span>`:""}</div>`))});
     if(t.soluzioni) c.append(el(`<details><summary>Soluzioni</summary><div class="sol">${md(t.soluzioni)}</div></details>`));
     const chk=el(`<label class="chk"><input type="checkbox" id="chk-${S.date}-${t.id}" ${s.controllato?"checked":""}> Controllato sul quaderno</label>`);
