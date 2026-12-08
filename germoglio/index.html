@@ -163,6 +163,38 @@ textarea.exin{width:100%;min-height:90px;font-size:1.05rem}
 .stelline{margin:.3em 0 0;font-weight:700}
 .sbagli{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:8px;font-size:.92rem}
 .sbagli .no{color:var(--warn)} .sbagli .si{color:var(--muted)}
+.serie{margin:.4em 0 0;font-weight:600}
+.cuori{font-size:1.05rem;letter-spacing:.05em}
+.perso{display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;padding:10px}
+.perso .em{font-size:3rem}
+.fig.speciale,.figu.speciale{border:2px solid #D96BA0;background:linear-gradient(160deg,var(--surface),rgba(217,107,160,.12))}
+.sp-vis{background:var(--bg);border-left:4px solid var(--m-matematica,#3B6FD1);padding:10px 12px;border-radius:10px}
+.vis{display:flex;flex-direction:column;gap:14px;margin-top:6px}
+.vis-b{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.vis-t{font-weight:700}
+.vis-leg{font-size:.88rem;color:var(--muted);line-height:1.45}
+.colonna{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:1.35rem;line-height:1.35;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 14px;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:1.1em 1.1em}
+.col-riga{display:flex}.col-riga span{width:1.1em;text-align:center}
+.col-riga.sotto{border-bottom:2px solid var(--ink)}
+.col-riga.riporti{color:var(--warn)}.col-riga.riporti span{font-size:.7em;width:1.5714em;line-height:1.6}
+.col-riga.ris{font-weight:800;color:var(--leaf)}
+.divisione{display:flex;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:1.35rem;line-height:1.4;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 14px}
+.div-sx{padding-right:10px;border-right:2px solid var(--ink)}
+.div-l{white-space:pre}.div-l.sotto{border-bottom:2px solid var(--ink)}.div-l.resto{color:var(--warn);font-weight:800}
+.div-dx{padding-left:10px}.div-d{border-bottom:2px solid var(--ink);padding-right:8px}.div-q{color:var(--leaf);font-weight:800}
+.vis-passi{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:4px;font-size:1.05rem}
+.fraz-bar{display:grid;gap:3px;width:100%;max-width:320px;height:38px}
+.fraz-bar span{border:2px solid var(--ink);border-radius:4px;background:var(--surface)}.fraz-bar span.on{background:var(--sun)}
+.vis-tab{border-collapse:collapse;font-size:1.05rem}
+.vis-tab th,.vis-tab td{border:1px solid var(--line);padding:6px 10px;text-align:center;min-width:2.2em}
+.vis-tab th{background:var(--leaf-soft)}.vis-tab .ev{background:var(--sun-soft);font-weight:800}
+.fig-svg,.linea-svg{width:100%;max-width:320px;height:auto}
+.fig-svg rect,.fig-svg polygon{fill:var(--sun-soft);stroke:var(--ink);stroke-width:2}
+.fig-svg text,.linea-svg text{fill:var(--ink);font:600 14px var(--body,system-ui)}
+.fig-svg .h{stroke:var(--warn);stroke-dasharray:5 4;stroke-width:2}
+.linea-svg line{stroke:var(--ink);stroke-width:2}
+.linea-svg .salto{fill:none;stroke:var(--warn);stroke-width:2}
+.linea-svg text.seg{fill:var(--warn);font-weight:800}
 </style>
 
 <div class="wrap">
@@ -363,7 +395,7 @@ function esercizi(b,t,ui,fine){
     const f=el(`<form class="risp"></form>`), inp=campo(u,"riga",`id="ex-input" aria-label="La tua risposta" ${num?'inputmode="decimal"':""} placeholder="Scrivi qui"`), bt=el(`<button class="btn" type="submit">Controlla</button>`);
     f.append(inp,bt); conBlocco(bt,u,"Controlla");
     f.onsubmit=ev=>{ev.preventDefault(); if(bloccato(u)) return; const v=inp.value; if(!v.trim()) return;
-      if(giustaIt(v,e.r)) ok({}); else { u.msg=`«${v.trim()}» non è giusto. Rileggi e riprova.`; u.val=""; sbaglia(v) } };
+      if(giustaIt(v,e.r)) ok({}); else { u.msg=/q$/.test(t.id)?`«${v.trim()}» non è giusto. Ricontrolla sul quaderno, correggi e riscrivi il risultato.`:`«${v.trim()}» non è giusto. Rileggi e riprova.`; u.val=""; sbaglia(v) } };
     b.append(f); return;
   }
   if(e.t==="scelta"){
@@ -465,7 +497,7 @@ function esercizi(b,t,ui,fine){
 }
 /* ---------- il «?»: come si fa ---------- */
 const MAT_METODO=["matematica"];
-function haSpiega(t,e){ if(e.t==="parla") return !!t.lezione; return !!(e.spiega||t.lezione||e.aiuto||(S.cap.sample&&MAT_METODO.includes(t.materia)&&e.t!=="libera")) }
+function haSpiega(t,e){ if(e.t==="parla") return !!t.lezione; return !!(e.spiega||t.lezione||t.visivo||e.aiuto||(S.cap.sample&&MAT_METODO.includes(t.materia)&&e.t!=="libera")) }
 S.spiegaCache={};
 function apriSpiega(t,e,i){
   chiudiSpiega();
@@ -477,6 +509,7 @@ function apriSpiega(t,e,i){
   const corpo=box.querySelector(".corpo");
   if(e.spiega) corpo.append(el(`<div class="sp-qui"><span class="sp-t">Per questo esercizio</span><div>${mdT(t,e.spiega)}</div></div>`));
   if(t.lezione) corpo.append(el(`<div class="sp-lez"><span class="sp-t">La regola, con un esempio</span><div>${mdT(t,t.lezione).replace(/\n/g,"<br>")}</div></div>`));
+  if(t.visivo&&t.visivo.length){ const vb=el(`<div class="sp-vis"><span class="sp-t">Guarda come si fa</span></div>`); vb.append(visivo(t.visivo)); corpo.append(vb) }
   if(!e.spiega&&!t.lezione){
     const k=S.date+t.id+i;
     if(S.spiegaCache[k]) corpo.append(el(`<div class="sp-lez">${md(S.spiegaCache[k]).replace(/\n/g,"<br>")}</div>`));
@@ -492,6 +525,60 @@ Rispondi solo con JSON: {"spiegazione":"testo, con \\n per andare a capo"}`;
   box.querySelector('[data-a="chiudi"]').onclick=chiudiSpiega; box.querySelector('[data-a="ok"]').onclick=chiudiSpiega;
   box.onclick=ev=>{ if(ev.target===box) chiudiSpiega() };
   document.body.append(box);
+}
+/* esempi visivi: l'operazione disegnata come sul quaderno */
+function visivo(blocchi){
+  const w=el(`<div class="vis"></div>`);
+  (blocchi||[]).forEach(v=>{ try{ w.append(bloccoVisivo(v)) }catch(e){} });
+  return w;
+}
+function bloccoVisivo(v){
+  const T=v.titolo?`<div class="vis-t">${md(v.titolo)}</div>`:"";
+  if(v.tipo==="colonna"){
+    const righe=v.righe.map(String), par=(v.parziali||[]).map(String), ris=String(v.risultato??"");
+    const L=Math.max(...[...righe,...par,ris].map(x=>x.length))+1;
+    const cella=(txt,cls)=>`<div class="col-riga ${cls||""}">${[...txt.padStart(L," ")].map(c=>`<span>${c===" "?"&nbsp;":esc(c)}</span>`).join("")}</div>`;
+    let h=T+`<div class="colonna">`;
+    if(v.riporti) h+=cella(String(v.riporti),"riporti");
+    righe.forEach((r,k)=>{ h+=cella((k===righe.length-1?(v.op||"+"):" ")+r.padStart(L-1," "), k===righe.length-1?"sotto":"") });
+    if(par.length){ par.forEach((r,k)=>{ h+=cella(r, k===par.length-1?"sotto":"") }) }
+    h+=cella(ris,"ris")+`</div>`;
+    return el(`<div class="vis-b">${h}</div>`);
+  }
+  if(v.tipo==="divisione"){
+    const sx=v.sinistra||[String(v.dividendo),"-"+(Number(v.quoziente)*Number(v.divisore)),String(v.resto??0)];
+    const L=Math.max(...sx.map(x=>String(x).length));
+    const left=sx.map((x,k)=>`<div class="div-l ${/^[-−]/.test(String(x))?"sotto":""} ${k===0?"primo":""} ${k===sx.length-1?"resto":""}">${esc(String(x).padStart(L," "))}</div>`).join("");
+    return el(`<div class="vis-b">${T}<div class="divisione"><div class="div-sx">${left}</div><div class="div-dx"><div class="div-d">${esc(v.divisore)}</div><div class="div-q">${esc(v.quoziente)}</div></div></div>
+      <div class="vis-leg">${esc(v.dividendo)} è il <b>dividendo</b> · ${esc(v.divisore)} è il <b>divisore</b> · ${esc(v.quoziente)} è il <b>quoziente</b> · ${esc(v.resto??0)} è il <b>resto</b></div></div>`);
+  }
+  if(v.tipo==="passi"){
+    return el(`<div class="vis-b">${T}<ol class="vis-passi">${v.righe.map(r=>`<li>${md(r)}</li>`).join("")}</ol></div>`);
+  }
+  if(v.tipo==="frazione"){
+    const n=+v.num, d=+v.den, parti=[...Array(d)].map((_,k)=>`<span class="${k<n?"on":""}"></span>`).join("");
+    return el(`<div class="vis-b">${T}<div class="fraz-bar" style="grid-template-columns:repeat(${d},1fr)">${parti}</div><div class="vis-leg"><b>${n}/${d}</b>: l'intero è diviso in ${d} parti uguali e ne colori ${n}.${v.nota?" "+md(v.nota):""}</div></div>`);
+  }
+  if(v.tipo==="tabella"){
+    const ev=new Set(v.evidenzia||[]);
+    const th=`<tr>${v.intestazione.map((x,k)=>`<th class="${ev.has(k)?"ev":""}">${esc(x)}</th>`).join("")}</tr>`;
+    const tr=v.righe.map(r=>`<tr>${r.map((x,k)=>`<td class="${ev.has(k)?"ev":""}">${esc(x)}</td>`).join("")}</tr>`).join("");
+    return el(`<div class="vis-b">${T}<table class="vis-tab">${th}${tr}</table>${v.nota?`<div class="vis-leg">${md(v.nota)}</div>`:""}</div>`);
+  }
+  if(v.tipo==="figura"){
+    let svg="";
+    if(v.forma==="rettangolo"||v.forma==="quadrato"){ const W=v.forma==="quadrato"?120:180, H=120;
+      svg=`<svg viewBox="0 0 260 180" class="fig-svg"><rect x="60" y="20" width="${W}" height="${H}" rx="2"/><text x="${60+W/2}" y="${H+42}" text-anchor="middle">${esc(v.base||"")}</text><text x="52" y="${20+H/2}" text-anchor="end">${esc(v.altezza||v.base||"")}</text></svg>` }
+    else if(v.forma==="triangolo"){ svg=`<svg viewBox="0 0 260 180" class="fig-svg"><polygon points="130,15 230,140 30,140"/>${v.altezza?`<line x1="130" y1="15" x2="130" y2="140" class="h"/><text x="136" y="90">${esc(v.altezza)}</text>`:""}<text x="130" y="162" text-anchor="middle">${esc(v.base||"")}</text>${v.lati?`<text x="62" y="72" text-anchor="end">${esc(v.lati[0]||"")}</text><text x="198" y="72">${esc(v.lati[1]||"")}</text>`:""}</svg>` }
+    return el(`<div class="vis-b">${T}${svg}${v.nota?`<div class="vis-leg">${md(v.nota)}</div>`:""}</div>`);
+  }
+  if(v.tipo==="linea"){
+    const da=+v.da, a=+v.a, passo=+(v.passo||1), W=300, x=n=>15+(n-da)/(a-da)*(W-30), segna=new Set((v.segna||[]).map(Number));
+    let t=""; for(let n=da;n<=a+1e-9;n+=passo){ t+=`<line x1="${x(n)}" y1="62" x2="${x(n)}" y2="72"/><text x="${x(n)}" y="88" text-anchor="middle" class="${segna.has(n)?"seg":""}">${String(Math.round(n*100)/100).replace(".",",")}</text>` }
+    const salti=(v.salti||[]).map(([p,q,lab])=>{const x1=x(+p),x2=x(+q),m=(x1+x2)/2; return `<path d="M${x1} 60 Q${m} 20 ${x2} 60" class="salto"/><text x="${m}" y="30" text-anchor="middle" class="seg">${esc(lab||"")}</text>`}).join("");
+    return el(`<div class="vis-b">${T}<svg viewBox="0 0 ${W} 100" class="linea-svg"><line x1="10" y1="67" x2="${W-10}" y2="67"/>${t}${salti}</svg>${v.nota?`<div class="vis-leg">${md(v.nota)}</div>`:""}</div>`);
+  }
+  return el(`<div></div>`);
 }
 function chiudiSpiega(){document.querySelectorAll(".spiega-fondo").forEach(x=>x.remove())}
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape") chiudiSpiega()});
@@ -534,23 +621,64 @@ function vistaOggi(){
   if(S.g&&S.g.date===S.date){ wrap.append(vistaGioco(g)); return wrap }
   const list=el(`<div class="list"></div>`);
   let prima=true;
-  g.tappe.forEach(t=>{const f=!!st(S.date,t.id).fatto; list.append(cardTappa(t, f?"fatta": prima?"ora":"chiusa")); if(!f) prima=false});
+  if(!ORDINE_BLOCCATO) wrap.append(el(`<div class="msg warn">Modalità controllo per i grandi: le tappe e il gioco si aprono in qualsiasi ordine. Prima di darla a lei rimettiamo l'ordine obbligatorio.</div>`));
+  g.tappe.forEach(t=>{const f=!!st(S.date,t.id).fatto; list.append(cardTappa(t, f?"fatta": prima?"ora": ORDINE_BLOCCATO?"chiusa":"aperta")); if(!f) prima=false});
   wrap.append(list);
-  if(g.gioco) wrap.append(cardGioco(g,done===n));
+  if(g.gioco) wrap.append(cardGioco(g,done===n||!ORDINE_BLOCCATO));
   return wrap;
 }
 
 /* ---------- il gioco del giorno: si vince solo sapendo, non tirando a caso ---------- */
-const OBIETTIVO=8;
+const OBIETTIVO=8, MAX_ERR=5, SERIE=10;
+// ⚠️ MODALITÀ CONTROLLO: false = i grandi possono aprire tutte le tappe e il gioco in qualsiasi ordine.
+// Prima di pubblicare per lei rimettere true (tappe in ordine, una alla volta).
+const ORDINE_BLOCCATO=false;
+const SPECIALI=[
+ {nome:"Doraemon",emoji:"🐱",fatto:"Doraemon è un gatto robot che arriva dal futuro: il suo manga è nato in Giappone nel 1969. Ha paura dei topi perché un topo gli ha rosicchiato le orecchie!"},
+ {nome:"Pikachu",emoji:"⚡",fatto:"Pikachu è un Pokémon di tipo Elettro. Il suo nome unisce due suoni giapponesi: «pika» (lo scoppiettio della scintilla) e «chu» (il verso del topo)."},
+ {nome:"Totoro",emoji:"🌳",fatto:"«Il mio vicino Totoro» (1988) è un film di Hayao Miyazaki. Totoro è così amato che è diventato il simbolo dello Studio Ghibli, nel suo logo."},
+ {nome:"Anime vuol dire…",emoji:"🎬",fatto:"In Giappone «anime» vuol dire semplicemente «cartone animato»: viene dalla parola inglese «animation»."},
+ {nome:"Manga al contrario",emoji:"📖",fatto:"I manga si leggono al contrario rispetto ai nostri libri: da destra a sinistra, partendo da quella che per noi è l'ultima pagina."},
+ {nome:"Heidi",emoji:"⛰️",fatto:"Il cartone di Heidi (1974) è stato disegnato in Giappone! Gli animatori andarono in Svizzera per studiare dal vero le montagne e le case."},
+ {nome:"Kiki",emoji:"🧹",fatto:"In «Kiki consegne a domicilio» (1989) Kiki è una streghetta di 13 anni che vola sulla scopa insieme al suo gatto nero Jiji."},
+ {nome:"Kawaii",emoji:"🌸",fatto:"«Kawaii» in giapponese vuol dire «carino, tenero». Lo stile kawaii usa occhi grandi, colori dolci e forme rotonde."},
+ {nome:"Hamtaro",emoji:"🐹",fatto:"Hamtaro è un criceto che vive mille avventure con la sua banda di amici criceti, gli Ham-Ham."},
+ {nome:"Sailor Moon",emoji:"🌙",fatto:"Sailor Moon è nata nel 1991 dalla fantasia di Naoko Takeuchi. Le guerriere Sailor prendono il nome dai pianeti del Sistema Solare."},
+ {nome:"Il mangaka",emoji:"✏️",fatto:"Chi disegna i manga si chiama «mangaka». Molti disegnano con pennino e inchiostro, quasi sempre in bianco e nero."},
+ {nome:"Ponyo",emoji:"🐟",fatto:"In «Ponyo sulla scogliera» (2008) un pesciolino rosso vuole diventare una bambina. Le onde del mare del film sono disegnate tutte a mano."},
+ {nome:"Astro Boy",emoji:"🤖",fatto:"Astro Boy, un bambino robot, è nato come manga nel 1952. Il suo autore, Osamu Tezuka, è chiamato «il dio dei manga»."},
+ {nome:"Lo Studio Ghibli",emoji:"🏯",fatto:"Lo Studio Ghibli è nato nel 1985. «Ghibli» è il nome di un vento caldo del deserto: lo stesso che in Italia chiamiamo ghibli."},
+ {nome:"Arrietty",emoji:"🍃",fatto:"Arrietty è alta circa 10 centimetri e vive sotto il pavimento di una casa. Il film (2010) viene da un libro inglese, «Gli Sgraffignoli»."},
+ {nome:"Anna dai capelli rossi",emoji:"📚",fatto:"Il cartone «Anna dai capelli rossi» (1979) è giapponese, ma la storia viene da un libro canadese di Lucy Maud Montgomery."},
+ {nome:"La città incantata",emoji:"🐉",fatto:"«La città incantata» (2001) di Miyazaki ha vinto l'Oscar come miglior film d'animazione. Il drago bianco del film si chiama Haku."},
+ {nome:"Calimero",emoji:"🐣",fatto:"Calimero, il pulcino nero, è nato in Italia; nel 1974 è diventato anche un cartone animato fatto in Giappone."},
+ {nome:"Chi",emoji:"🐈",fatto:"«Chi, la gatta» è un manga di storie brevissime su una gattina grigia e bianca che si perde e viene adottata da una famiglia."},
+ {nome:"Il Museo Ghibli",emoji:"🏛️",fatto:"A Mitaka, vicino a Tokyo, c'è il Museo Ghibli: all'ingresso ti accoglie un grande Totoro."}];
+// serie di vittorie: ogni gioco vinto +1, ogni gioco perso la riporta a 0; ogni 10 di fila = una figurina speciale
+function serieVittorie(){ let serie=0, speciali=0;
+  Object.keys(S.prog).sort().forEach(d=>{const g=(S.prog[d]||{}).gioco; if(!g) return;
+    if(g.fatto){ serie++; if(serie%SERIE===0) speciali++ } else if(g.perso) serie=0 });
+  return {serie, speciali:Math.min(speciali,SPECIALI.length)};
+}
+function errGioco(G){return G.ab.errori+G.par.errTot+G.par.err+G.gara.errori}
+function cuori(G){const n=Math.max(0,MAX_ERR-errGioco(G)); return `<p class="vite cuori" style="margin:0">Errori possibili: ${"❤️".repeat(n)}${"🤍".repeat(MAX_ERR-n)}</p>`}
+// dopo ogni errore: se sono 5, il gioco di oggi è perso
+function controllaPerso(g){ const G=S.g; if(errGioco(G)<MAX_ERR) return false;
+  clearInterval(S.gtick); G.fase="perso";
+  if(!G.demo){ const prima=(S.prog[G.date]||{}).gioco||{}; if(!prima.fatto) salva(G.date,"gioco",{perso:true,errori:errGioco(G),quando:new Date().toISOString()}) }
+  return true }
 function mescola(a){a=[...a];for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]]}return a}
 function cardGioco(g,aperto){
   const gs=(S.prog[S.date]||{}).gioco||{};
   if(!aperto) return el(`<section class="gioco chiuso"><h3>🔒 Il gioco del giorno</h3><p style="margin:0">Si apre quando hai finito tutte le tappe. Alla fine vinci una figurina, ma solo se rispondi giusto: tirare a caso non serve.</p></section>`);
-  const c=el(`<section class="gioco"><h3>${gs.fatto?"Gioco fatto!":"Il gioco del giorno è aperto!"}</h3><p style="margin:0">${gs.fatto?"Hai vinto la figurina: "+esc(g.figurina.nome)+". Puoi rigiocare quando vuoi.":"Tre prove: Abbina, Parola misteriosa e Sfida 60 secondi. Ogni errore costa: pensa prima di toccare!"}</p></section>`);
+  const sv=serieVittorie(), manca=SERIE-(sv.serie%SERIE);
+  const serieTxt=`<p class="serie">🔥 Vittorie di fila: <strong>${sv.serie}</strong> · ancora ${manca} per una figurina speciale Anime e manga!</p>`;
+  if(gs.perso&&!gs.fatto) return el(`<section class="gioco"><h3>Il gioco di oggi è finito</h3><p style="margin:0">Hai fatto ${MAX_ERR} errori, quindi oggi la figurina non l'hai vinta. Non è grave: sarai più fortunata la prossima volta! Domani c'è un gioco nuovo.</p><p class="serie">La serie di vittorie riparte da zero: domani ricominci a contare.</p></section>`);
+  const c=el(`<section class="gioco"><h3>${gs.fatto?"Gioco fatto!":"Il gioco del giorno è aperto!"}</h3><p style="margin:0">${gs.fatto?"Hai vinto la figurina: "+esc(g.figurina.nome)+". Puoi rigiocare per allenarti.":`Tre prove: Abbina, Parola misteriosa e Sfida 60 secondi. Attenta: con ${MAX_ERR} errori in tutto il gioco è perso e oggi niente figurina. Pensa prima di toccare!`}</p>${serieTxt}</section>`);
   const b=el(`<button class="btn">${gs.fatto?"Rigioca":"Gioca"}</button>`);
   b.onclick=()=>{iniziaGioco(g);render();window.scrollTo(0,0)}; c.append(b); return c;
 }
-function albumAperto(){ if(S.anteprima) return true; const oggi=iso(new Date()); return !!(((S.prog[oggi]||{}).gioco||{}).fatto) }
+function albumAperto(){ if(S.anteprima) return true; const oggi=iso(new Date()), gs=(S.prog[oggi]||{}).gioco||{}; return !!(gs.fatto||gs.perso) }
 function apriAnteprima(){
   const g=S.byDate[S.date]&&S.byDate[S.date].gioco?S.byDate[S.date]:S.piano.giorni.find(x=>x.gioco);
   if(!g) return; S.anteprima=true; S.date=g.data; S.view="oggi"; S.open=null; iniziaGioco(g,true); render(); window.scrollTo(0,0);
@@ -568,17 +696,17 @@ function vistaGioco(g){
   w.append(el(fasiBar(G.fase)));
   if(G.fase===0){ // abbina: due colonne scoperte, ogni errore toglie una vita
     const A=G.ab, C=g.gioco.coppie, r=bloccato(A);
-    w.append(el(`<div><h3>Abbina</h3><p style="margin:.2em 0 0">Tocca una carta a sinistra e poi quella che va con lei a destra. Hai 3 vite: se le perdi tutte si ricomincia da capo.</p></div>`));
-    w.append(el(`<p class="vite" style="margin:0">Vite: ${"❤️".repeat(A.vite)}${"🤍".repeat(3-A.vite)}${r?` · aspetta ${r}…`:""}</p>`));
+    w.append(el(`<div><h3>Abbina</h3><p style="margin:.2em 0 0">Tocca una carta a sinistra e poi quella che va con lei a destra.</p></div>`));
+    w.append(el(cuori(G)+(r?`<p class="vite" style="margin:0">Aspetta ${r}…</p>`:"")));
     if(A.msg) w.append(el(`<div class="msg warn">${esc(A.msg)}</div>`));
     const grid=el(`<div class="abbina"><div class="col"></div><div class="col"></div></div>`), [cs,cd]=grid.querySelectorAll(".col");
     A.sx.forEach(k=>{const ok=A.ok.has(k), x=el(`<button class="acard ${ok?"ok":A.sel===k?"su":""}" ${ok||r?"disabled":""}>${esc(C[k][0])}</button>`); x.onclick=()=>{A.sel=k;A.msg=null;render()}; cs.append(x)});
     A.dx.forEach(k=>{const ok=A.ok.has(k), x=el(`<button class="acard ${ok?"ok":""}" ${ok||r||A.sel===null?"disabled":""}>${esc(C[k][1])}</button>`);
       x.onclick=()=>{ if(A.sel===null||bloccato(A)) return;
         if(A.sel===k){A.ok.add(k);A.sel=null;A.msg=null}
-        else{ A.vite--; A.errori++; A.sel=null; A.bloccoFino=Date.now()+3000;
-          if(A.vite<=0){ const giri=A.giri+1, err=A.errori; G.ab=nuovoAbbina(g); G.ab.giri=giri; G.ab.errori=err; G.ab.msg="Hai finito le vite: le carte si mescolano e si ricomincia. Ragiona su ogni coppia!" }
-          else A.msg="Non vanno insieme. Pensa prima di toccare."; setTimeout(render,3100) }
+        else{ A.errori++; A.sel=null; A.bloccoFino=Date.now()+3000;
+          if(controllaPerso(g)){ render(); return }
+          A.msg="Non vanno insieme. Pensa prima di toccare."; setTimeout(render,3100) }
         render() };
       cd.append(x)});
     w.append(grid);
@@ -588,13 +716,13 @@ function vistaGioco(g){
     const P=G.par, item=g.gioco.parole[P.i], parola=senzaAccenti(item.parola), r=bloccato(P);
     w.append(el(`<div><h3>Parola misteriosa ${P.i+1} di ${g.gioco.parole.length}</h3><p style="margin:.2em 0 0"><strong>Indizio:</strong> ${esc(item.indizio)}</p></div>`));
     w.append(el(`<div class="parola">${[...parola].map((ch,k)=>`<span>${k<P.svelate?ch:"&nbsp;"}</span>`).join("")}</div>`));
-    w.append(el(`<p class="vite" style="margin:0;text-align:center">${parola.length} lettere${P.err?` · ogni errore ti regala una lettera in più`:""}</p>`));
+    w.append(el(`<p class="vite" style="margin:0;text-align:center">${parola.length} lettere${P.err?` · ogni errore ti regala una lettera in più`:""}</p>`)); w.append(el(cuori(G)));
     if(P.msg) w.append(el(`<div class="msg warn">${esc(P.msg)}</div>`));
     const f=el(`<form class="risp"></form>`), inp=campo(P,"riga",`id="ex-input" aria-label="Scrivi la parola" autocapitalize="characters" placeholder="Scrivi la parola"`), bt=el(`<button class="btn" type="submit">Controlla</button>`);
     f.append(inp,bt); conBlocco(bt,P,"Controlla");
     f.onsubmit=ev=>{ev.preventDefault(); if(bloccato(P)) return; const v=senzaAccenti(inp.value); if(!v) return;
       if(v===parola){ P.errTot+=P.err; P.msg=null; P.val=""; if(P.i+1<g.gioco.parole.length){P.i++;P.svelate=1;P.err=0} else G.fase=2; render() }
-      else { P.err++; P.svelate=Math.min(P.svelate+1,Math.max(1,parola.length-2)); P.msg=`«${inp.value.trim()}» non è la parola giusta.`; P.val=""; P.bloccoFino=Date.now()+3000; render() } };
+      else { P.err++; if(controllaPerso(g)){ render(); return } P.svelate=Math.min(P.svelate+1,Math.max(1,parola.length-2)); P.msg=`«${inp.value.trim()}» non è la parola giusta.`; P.val=""; P.bloccoFino=Date.now()+3000; render() } };
     w.append(f);
   }
   else if(G.fase===2){ // sfida: giusta +1, sbagliata −1 e 2 secondi fermi; servono OBIETTIVO punti
@@ -609,21 +737,32 @@ function vistaGioco(g){
       w.append(b);
     } else {
       const ferma=R.ferma>Date.now();
+      w.append(el(cuori(G)));
       w.append(el(`<div class="row" style="justify-content:space-between"><span class="timer" id="timer">${Math.max(0,Math.ceil((R.fine-Date.now())/1000))}</span><strong>Punti: ${R.punti} / ${OBIETTIVO}</strong></div>`));
       w.append(el(`<div class="quizq">${esc(R.q.domanda)}</div>`));
       if(ferma) w.append(el(`<div class="msg warn">Sbagliato: −1. Ferma 2 secondi…</div>`));
       const o=el(`<div class="opts"></div>`);
       R.q.opzioni.forEach(op=>{const x=el(`<button ${ferma?"disabled style='opacity:.5'":""}>${esc(op)}</button>`);
-        x.onclick=()=>{ if(R.ferma>Date.now()) return; if(op===R.q.giusta){R.punti++; if(R.punti>=OBIETTIVO){clearInterval(S.gtick);R.fine=0;G.fase=3;finisciGioco(g);return} R.q=nuovaQ(coppie,R.q.domanda)} else {R.punti=Math.max(0,R.punti-1);R.errori++;R.ferma=Date.now()+2000;setTimeout(()=>{R.q=nuovaQ(coppie,R.q.domanda);render()},2000)} render() };
+        x.onclick=()=>{ if(R.ferma>Date.now()) return; if(op===R.q.giusta){R.punti++; if(R.punti>=OBIETTIVO){clearInterval(S.gtick);R.fine=0;G.fase=3;finisciGioco(g);return} R.q=nuovaQ(coppie,R.q.domanda)} else {R.punti=Math.max(0,R.punti-1);R.errori++; if(controllaPerso(g)){ render(); return } R.ferma=Date.now()+2000;setTimeout(()=>{ if(S.g!==G||G.fase!==2) return; R.q=nuovaQ(coppie,R.q.domanda);render()},2000)} render() };
         o.append(x)});
       w.append(o);
     }
+  }
+  else if(G.fase==="perso"){
+    w.append(el(`<div class="perso"><div class="em">🌧️</div><h3 style="margin:0">Peccato, oggi è andata così</h3><p style="margin:0">Hai fatto ${MAX_ERR} errori: il gioco di oggi è finito e la figurina non l'hai vinta. Sarai più fortunata la prossima volta! Domani c'è un gioco nuovo, e intanto puoi ripassare le tappe di oggi.</p></div>`));
+    const c=el(`<button class="btn">Va bene</button>`); c.onclick=()=>{S.g=null;render()}; w.append(c);
+    return w;
   }
   else { // figurina
     const f=g.figurina, R=G.gara;
     w.append(el(`<h3>Hai vinto una figurina!</h3>`));
     w.append(el(`<div class="figu"><div class="em">${f.emoji}</div><strong style="font-family:var(--display);font-size:1.3rem">${esc(f.nome)}</strong><p style="margin:0">${esc(f.fatto)}</p></div>`));
-    w.append(el(`<p style="margin:0">Abbina: ${G.ab.errori} errori · Parole: ${G.par.errTot} errori · Sfida: ${R.punti} punti.</p>`));
+    w.append(el(`<p style="margin:0">Errori in tutto il gioco: ${errGioco(G)} su ${MAX_ERR}.</p>`));
+    if(!G.demo){ const sv=serieVittorie();
+      if(sv.serie>0&&sv.serie%SERIE===0&&SPECIALI[sv.speciali-1]){ const sp=SPECIALI[sv.speciali-1];
+        w.append(el(`<h3>${SERIE} vittorie di fila: figurina speciale!</h3>`));
+        w.append(el(`<div class="figu speciale"><div class="em">${sp.emoji}</div><strong style="font-family:var(--display);font-size:1.3rem">${esc(sp.nome)}</strong><p style="margin:0">${esc(sp.fatto)}</p></div>`)) }
+      else w.append(el(`<p class="serie">🔥 Vittorie di fila: <strong>${sv.serie}</strong> · ancora ${SERIE-(sv.serie%SERIE)} per una figurina speciale Anime e manga!</p>`)) }
     const r=el(`<div class="row"></div>`);
     const a=el(`<button class="btn">Vai all'album</button>`); a.onclick=()=>{S.g=null;S.view="album";render()};
     const c=el(`<button class="btn ghost">Chiudi</button>`); c.onclick=()=>{S.g=null;render()};
@@ -649,7 +788,7 @@ function finisciGioco(g){
 function vistaAlbum(){
   const w=el(`<div class="wrap" style="gap:14px"></div>`);
   if(!albumAperto()){
-    const e=el(`<div class="empty"><h2>L'album è chiuso</h2><p style="margin:0">Si apre quando hai finito tutte le tappe e il gioco di oggi. Allora potrai guardare tutte le tue figurine.</p></div>`);
+    const e=el(`<div class="empty"><h2>L'album è chiuso</h2><p style="margin:0">Si apre quando hai finito tutte le tappe e giocato il gioco di oggi. Allora potrai guardare tutte le tue figurine.</p></div>`);
     const b=el(`<button class="btn ghost">Vai ai compiti di oggi</button>`); b.onclick=()=>{S.view="oggi";S.date=iso(new Date());render()}; e.append(b);
     w.append(e); return w;
   }
@@ -660,7 +799,13 @@ function vistaAlbum(){
   giorni.forEach(g=>{const ok=((S.prog[g.data]||{}).gioco||{}).fatto, f=g.figurina;
     a.append(ok? el(`<div class="fig"><div class="em">${f.emoji}</div><strong>${esc(f.nome)}</strong><small>${esc(f.fatto)}</small></div>`)
               : el(`<div class="fig no"><div class="em no">?</div><strong>Da vincere</strong><small>${esc(bello(g.data))}</small></div>`))});
-  w.append(a); return w;
+  w.append(a);
+  const sv=serieVittorie();
+  w.append(el(`<div><h2>Figurine speciali: Anime e manga</h2><p style="color:var(--muted);margin:.3em 0 0">Ne vinci una ogni ${SERIE} giochi vinti di fila. Se perdi un gioco, la serie riparte da zero. Adesso sei a ${sv.serie} di fila.</p></div>`));
+  const sa=el(`<div class="album"></div>`);
+  SPECIALI.forEach((f,k)=>sa.append(k<sv.speciali? el(`<div class="fig speciale"><div class="em">${f.emoji}</div><strong>${esc(f.nome)}</strong><small>${esc(f.fatto)}</small></div>`)
+    : el(`<div class="fig no"><div class="em no">?</div><strong>Speciale</strong><small>${SERIE*(k+1)} vittorie di fila</small></div>`)));
+  w.append(sa); return w;
 }
 function cardTappa(t,stato){ // stato: "fatta" | "ora" | "chiusa"
   const s=st(S.date,t.id), key=S.date+t.id, ui=S.ui[key]||(S.ui[key]={});
@@ -725,7 +870,18 @@ function cardTappa(t,stato){ // stato: "fatta" | "ora" | "chiusa"
         b.append(el(`<div class="consegna"><strong>Sul quaderno</strong>${mdT(t,t.quaderno.consegna)}</div>`));
         if(t.quaderno.passi&&t.quaderno.passi.length){const ol=el(`<ol class="passi"></ol>`); t.quaderno.passi.forEach(p=>ol.append(el(`<li>${mdT(t,p)}</li>`))); b.append(ol)}
         if(t.aiuto){ if(ui.aiuto) b.append(el(`<div class="aiuto">${mdT(t,t.aiuto)}</div>`)); else {const a=el(`<button class="btn ghost">Non ho capito: dammi un aiuto</button>`);a.onclick=()=>{ui.aiuto=true;salva(S.date,t.id,{aiuto:true})};b.append(a)} }
-        if(!ui.quadernoFatto){ const q=el(`<button class="btn">Ho finito sul quaderno</button>`); q.onclick=()=>{ui.quadernoFatto=true;render()}; b.append(q); return }
+        const R=t.quaderno.risultati;
+        if(R&&R.length){ // prima di andare avanti scrive i risultati del quaderno: se sono sbagliati ricontrolla e corregge
+          const sq=st(S.date,t.id+"q");
+          if(!ui.quadernoFatto&&!(sq.ex>0)){ const q=el(`<button class="btn">Ho finito sul quaderno: scrivo i risultati</button>`); q.onclick=()=>{ui.quadernoFatto=true;render()}; b.append(q); return }
+          b.append(el(`<div class="step-label">4 · Scrivi qui i risultati del quaderno</div>`));
+          b.append(el(`<p class="piccolo" style="margin:0">Se un risultato non è giusto, ricontrolla il lavoro sul quaderno, correggilo e poi riscrivilo qui.</p>`));
+          const tq={...t,id:t.id+"q",esercizi:R}, uq=ui.q||(ui.q={});
+          let finito=false; esercizi(b,tq,uq,()=>{finito=true});
+          if(!finito) return;
+          b.append(el(`<div class="msg ok">Risultati del quaderno giusti!</div>`));
+        }
+        else if(!ui.quadernoFatto){ const q=el(`<button class="btn">Ho finito sul quaderno</button>`); q.onclick=()=>{ui.quadernoFatto=true;render()}; b.append(q); return }
       } else b.append(el(`<div class="msg ok">Tutti gli esercizi giusti!</div>`));
       faccine(b,t,{errori:errTappa(st(S.date,t.id))});
     });
@@ -815,6 +971,8 @@ function vistaGrandi(){
   const pb=el(`<button class="btn ghost">Prova il gioco del giorno</button>`); pb.onclick=apriAnteprima; pv.append(pb); w.append(pv);
   w.append(cardVoce());
   const gs=(S.prog[S.date]||{}).gioco;
+  if(gs&&gs.perso&&!gs.fatto) w.append(el(`<div class="card"><strong>Gioco del giorno perso</strong><p style="margin:0">Ha fatto ${MAX_ERR} errori: niente figurina oggi e la serie di vittorie è ripartita da zero.</p></div>`));
+  { const sv=serieVittorie(); w.append(el(`<div class="card"><strong>Serie di vittorie</strong><div class="stat"><span class="pill">${sv.serie} giochi vinti di fila</span><span class="pill">${sv.speciali} figurine speciali Anime e manga</span></div></div>`)) }
   if(gs&&gs.fatto) w.append(el(`<div class="card"><strong>Gioco del giorno fatto</strong><div class="stat"><span class="pill">Errori Abbina: ${gs.erroriAbbina??gs.mosse??0}</span><span class="pill">Errori parole: ${gs.erroriParole||0}</span><span class="pill">Sfida: ${gs.punti} punti${gs.tentativiSfida>1?" in "+gs.tentativiSfida+" tentativi":""}</span></div></div>`));
   g.tappe.forEach(t=>{
     const s=st(S.date,t.id);
@@ -827,13 +985,14 @@ function vistaGrandi(){
     if(s.parlate) info.push(`Frasi dette bene: ${s.parlate}`);
     if(s.scritteInveceDiDette) info.push(`Frasi scritte invece che dette: ${s.scritteInveceDiDette}`);
     if(s.aiuto) info.push("Ha chiesto l'aiuto");
+    const sq=st(S.date,t.id+"q"); if(t.quaderno&&t.quaderno.risultati) info.push(`Risultati del quaderno: ${Math.min(sq.ex||0,t.quaderno.risultati.length)} su ${t.quaderno.risultati.length} · errori: ${errTappa(sq)}`);
     if(s.domande) info.push(`Ha aperto il «?» ${s.domande} ${s.domande===1?"volta":"volte"}`);
     if(s.stelle) info.push(`Dettato bonus riuscito ⭐`);
     if(s.saltati) info.push(`Dettato bonus saltato`);
     if(info.length) c.append(el(`<div class="stat">${info.map(i=>`<span class="pill">${esc(i)}</span>`).join("")}</div>`));
-    const sb=Object.entries(s.sbagli||{}).filter(([k,v])=>v&&v.length);
+    const sb=[...Object.entries(s.sbagli||{}).map(([k,v])=>[k,v,(t.esercizi||[])[k]]),...Object.entries(sq.sbagli||{}).map(([k,v])=>[k,v,((t.quaderno||{}).risultati||[])[k]])].filter(([k,v])=>v&&v.length);
     if(sb.length){ const d=el(`<details open><summary>Dove ha sbagliato (${sb.length} ${sb.length===1?"esercizio":"esercizi"})</summary></details>`), ul=el(`<ul class="sbagli"></ul>`);
-      sb.forEach(([k,v])=>{const e=(t.esercizi||[])[k]; if(!e) return; const dom=e.q||e.it||(e.t==="dettato"?"Dettato: "+e.en:""), giusta=e.t==="scrivi"?e.r[0]:e.t==="scelta"?e.o[e.g]:e.t==="parla"?e.en:e.t==="dettato"?e.en:"";
+      sb.forEach(([k,v,e])=>{ if(!e) return; const dom=e.q||e.it||(e.t==="dettato"?"Dettato: "+e.en:""), giusta=e.t==="scrivi"?e.r[0]:e.t==="scelta"?e.o[e.g]:e.t==="parla"?e.en:e.t==="dettato"?e.en:"";
         ul.append(el(`<li><div>${md(dom)}</div><div class="no">Ha scritto: ${v.map(x=>"«"+esc(x)+"»").join(", ")}</div>${giusta?`<div class="si">Giusta: ${esc(giusta)}</div>`:""}</li>`))});
       d.append(ul); c.append(d) }
     Object.entries(s.libere||{}).forEach(([k,v])=>{const e=(t.esercizi||[])[k]; c.append(el(`<div class="sol"><strong>${v.controllare?"⚠️ Da controllare — ":""}Ha scritto:</strong> ${esc(v.testo)}${e?`<br><span style="color:var(--muted)">Consegna: ${esc(e.q)}</span>`:""}</div>`))});
