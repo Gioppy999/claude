@@ -42,11 +42,9 @@ export default async (req) => {
 
   const client = new Anthropic({ timeout: 9000, maxRetries: 0 });
   try {
-    const r = await client.beta.messages.create({
-      model: "claude-opus-5-5",
+    const r = await client.messages.create({
+      model: "claude-haiku-5-5",
       max_tokens: 4000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
       output_config: { effort: "low" },
       system: SYSTEM,
       messages: [{ role: "user", content: prompt }],
