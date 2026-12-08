@@ -205,6 +205,7 @@ textarea.exin{width:100%;min-height:90px;font-size:1.05rem}
 .scopri-box{max-width:640px}
 .scopri-testo{line-height:1.65;font-size:1.05rem}.scopri-testo p{margin:0 0 .8em}
 .problemi{margin:.3em 0 0;padding-left:20px}
+.sp-mod{display:flex;flex-direction:column;gap:6px;background:color-mix(in srgb,var(--m-inglese) 10%,transparent);border-radius:12px;padding:12px}.sp-mq{font-weight:600}.sp-ma{font-weight:700;font-size:1.05em}
 </style>
 
 <div class="wrap">
@@ -266,11 +267,16 @@ function mdEn(t){
 // voce inglese: preferiamo una voce femminile, dolce e lenta (per bambini)
 const FEMMINILI=/female|libby|sonia|maisie|hazel|susan|serena|kate|stephanie|martha|fiona|moira|tessa|karen|samantha|victoria|zira|aria|jenny|emma|amy|olivia|natasha|clara|sara|nicky|allison|ava|joanna|kendra|salli|ivy|google uk english female|google us english/i;
 const MASCHILI=/\bmale\b|daniel|george|ryan|thomas|oliver|arthur|guy|david|mark|james|fred|alex|tom\b|aaron|rishi|google uk english male/i;
-function voceInglese(){const vs=((window.speechSynthesis&&speechSynthesis.getVoices())||[]).filter(v=>/^en/i.test(v.lang));
+function vociEn(){return ((window.speechSynthesis&&speechSynthesis.getVoices())||[]).filter(v=>/^en/i.test(v.lang))}
+function voceDonna(v){return FEMMINILI.test(v.name)&&!MASCHILI.test(v.name.replace(/female/i,""))}
+function voceInglese(){const vs=vociEn(); const sc=voceScelta(); if(sc.startsWith("dev:")){const x=vs.find(v=>v.name===sc.slice(4)); if(x) return x}
   const donna=v=>FEMMINILI.test(v.name)&&!MASCHILI.test(v.name.replace(/female/i,""));
   return vs.find(v=>donna(v)&&/GB/i.test(v.lang))||vs.find(donna)||vs.find(v=>/GB/i.test(v.lang)&&!MASCHILI.test(v.name))||vs.find(v=>!MASCHILI.test(v.name))||null}
 function voceFemminileLocale(){const v=voceInglese(); return !!(v&&FEMMINILI.test(v.name))}
-function pronunciaLocale(w,lento){ if(!("speechSynthesis" in window)) return; speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(w); const v=voceInglese(); if(v)u.voice=v; u.lang=v?v.lang:"en-GB"; u.rate=lento?.55:.75; u.pitch=1.15; speechSynthesis.speak(u) }
+// «Più piano»: le parole a gruppetti, con una pausa in mezzo, e più lente
+function pezziLenti(text){ const w=String(text).trim().split(/\s+/).filter(Boolean); if(w.length<=1) return [text]; const n=w.length>24?3:w.length>8?2:1, out=[]; for(let i=0;i<w.length;i+=n) out.push(w.slice(i,i+n).join(" ")); return out }
+function pronunciaLocale(w,lento){ if(!("speechSynthesis" in window)) return; speechSynthesis.cancel(); const v=voceInglese();
+  (lento?pezziLenti(w):[w]).forEach(x=>{ const u=new SpeechSynthesisUtterance(x); if(v)u.voice=v; u.lang=v?v.lang:"en-GB"; u.rate=lento?.5:.85; u.pitch=1.15; speechSynthesis.speak(u) }) }
 function apriParola(k,testo){
   const d=S.diz[k]; if(!d) return; chiudiParola();
   const sh=el(`<div class="parola-sheet" role="dialog" aria-label="Parola inglese"><div class="in">
@@ -278,10 +284,10 @@ function apriParola(k,testo){
     <div><strong>Si legge:</strong> «${esc(d.legge)}»</div>
     <div class="ipa">Trascrizione: /${esc(d.ipa)}/</div>
     <div><strong>In italiano:</strong> ${esc(d.it)}</div>
-    ${("speechSynthesis" in window)||S.cap.tts?`<button class="btn" data-a="ascolta" style="margin-top:4px">Ascolta la pronuncia</button>`:`<p style="margin:0;color:var(--muted)">Questo dispositivo non può leggere ad alta voce.</p>`}
+    ${("speechSynthesis" in window)||S.cap.tts?`<div class="row" style="margin-top:4px"><button class="btn" data-a="ascolta">▶ Ascolta</button><button class="btn ghost" data-a="piano">🐢 Più piano</button></div>`:`<p style="margin:0;color:var(--muted)">Questo dispositivo non può leggere ad alta voce.</p>`}
   </div></div>`);
   sh.querySelector('[data-a="chiudi"]').onclick=chiudiParola;
-  const a=sh.querySelector('[data-a="ascolta"]'); if(a) a.onclick=()=>parlaEn(testo);
+  const a=sh.querySelector('[data-a="ascolta"]'); if(a) a.onclick=()=>parlaEn(testo); const pp=sh.querySelector('[data-a="piano"]'); if(pp) pp.onclick=()=>parlaEn(testo,true);
   document.body.append(sh); parlaEn(testo);
 }
 function chiudiParola(){document.querySelectorAll(".parola-sheet").forEach(x=>x.remove())}
@@ -301,9 +307,11 @@ async function capacita(){
 function voceScelta(){try{return localStorage.getItem("germoglio-voce")||""}catch(e){return ""}}
 function parlaEn(text,lento,forza){
   const scelta=forza||voceScelta(), t=S.cap.tts;
-  if(scelta==="dispositivo"||(!scelta&&voceFemminileLocale())||!t){ pronunciaLocale(text,lento); return }
+  if(scelta==="dispositivo"||scelta.startsWith("dev:")||(!scelta&&voceFemminileLocale())||!t){ pronunciaLocale(text,lento); return }
   try{speechSynthesis.cancel()}catch(e){}
-  t.speak(text,{language:"en",rate:lento?.7:.8,voice:scelta||"airy"}).catch(()=>pronunciaLocale(text,lento));
+  const voce=scelta||"airy";
+  const p=lento? t.speak(pezziLenti(text).map(x=>({text:x,voice:voce,rate:.7,language:"en"})),{language:"en",rate:.7,voice:voce}) : t.speak(text,{language:"en",rate:.95,voice:voce});
+  p.catch(()=>pronunciaLocale(text,lento));
 }
 function pulsantiAscolta(text,etichetta){
   const r=el(`<div class="row"></div>`);
@@ -648,7 +656,7 @@ function fotoQuaderno(b,t,ui){
 
 /* ---------- il «?»: come si fa ---------- */
 const MAT_METODO=["matematica"];
-function haSpiega(t,e){ if(e.t==="parla") return !!t.lezione; return !!(e.spiega||t.lezione||t.visivo||e.aiuto||(S.cap.sample&&MAT_METODO.includes(t.materia)&&e.t!=="libera")) }
+function haSpiega(t,e){ if(e.t==="parla") return !!t.lezione; return !!(e.modello||e.spiega||t.lezione||t.visivo||e.aiuto||(S.cap.sample&&MAT_METODO.includes(t.materia)&&e.t!=="libera")) }
 S.spiegaCache={};
 function apriSpiega(t,e,i){
   chiudiSpiega();
@@ -658,6 +666,8 @@ function apriSpiega(t,e,i){
     <div class="corpo"></div>
     <button class="btn" data-a="ok">Ho capito: provo!</button></div></div>`);
   const corpo=box.querySelector(".corpo");
+  if(e.modello){ const m=e.modello, mb=el(`<div class="sp-mod"><span class="sp-t">Esempio di risposta completa</span><div class="sp-mq">❓ ${esc(m.q)}</div><div class="sp-ma">✅ ${esc(m.a)}</div>${m.nota?`<div class="piccolo">${esc(m.nota)}</div>`:""}<div class="piccolo"><em>È un esempio con un'altra domanda: la tua risposta la costruisci tu.</em></div></div>`);
+    mb.append(pulsantiAscolta(m.q+" "+m.a,"Ascolta l'esempio")); corpo.append(mb) }
   // in matematica niente spiegazione dell'esercizio (sarebbe la soluzione): solo regola ed esempio simile
   if(e.spiega&&t.materia!=="matematica") corpo.append(el(`<div class="sp-qui"><span class="sp-t">Per questo esercizio</span><div>${mdT(t,e.spiega)}</div></div>`));
   if(t.lezione) corpo.append(el(`<div class="sp-lez"><span class="sp-t">La regola, con un esempio</span><div>${mdT(t,t.lezione).replace(/\n/g,"<br>")}</div></div>`));
@@ -1142,13 +1152,19 @@ function vistaCammino(){
 
 /* ---------- vista Grandi ---------- */
 function cardVoce(){
-  const c=el(`<div class="card"><strong>La voce dell'inglese</strong><p style="margin:0">Provate le voci e scegliete quella che le piace di più. Le voci di Claude ci sono solo qui nell'anteprima.</p></div>`);
-  const scelta=voceScelta(), r=el(`<div class="row" style="flex-wrap:wrap"></div>`), frase="Hello! My name is Anna. I like apples.";
-  const opz=[["","Automatica"],["dispositivo","Del dispositivo"+(voceInglese()?" ("+voceInglese().name.split(/[-(]/)[0].trim()+")":"")]];
-  if(S.cap.tts) opz.push(["airy","Claude: airy"],["glassy","Claude: glassy"],["rounded","Claude: rounded"],["buttery","Claude: buttery"]);
-  opz.forEach(([k,n])=>{const b=el(`<button class="btn ${k===scelta?"":"ghost"}" style="padding:8px 12px">${k===scelta?"✓ ":""}${esc(n)}</button>`);
-    b.onclick=()=>{try{ if(k) localStorage.setItem("germoglio-voce",k); else localStorage.removeItem("germoglio-voce") }catch(e){} parlaEn(frase,false,k||undefined); render()}; r.append(b)});
-  c.append(r); return c;
+  const c=el(`<div class="card"><strong>La voce dell'inglese</strong><p style="margin:0">Toccate una voce per sentirla: resta scelta quella con la ✓. 👩 = voce di donna. Le voci «Claude» ci sono solo qui nell'anteprima; le altre sono quelle installate su questo telefono o computer (cambiano da un dispositivo all'altro).</p></div>`);
+  const scelta=voceScelta(), frase="Hello! My name is Anna. I like apples.";
+  const gruppo=(titolo,opz)=>{ if(!opz.length) return; c.append(el(`<div class="piccolo" style="margin-top:6px"><strong>${titolo}</strong></div>`)); const r=el(`<div class="row" style="flex-wrap:wrap"></div>`);
+    opz.forEach(([k,n])=>{const b=el(`<button class="btn ${k===scelta?"":"ghost"}" style="padding:8px 12px">${k===scelta?"✓ ":""}${esc(n)}</button>`);
+      b.onclick=()=>{try{ if(k) localStorage.setItem("germoglio-voce",k); else localStorage.removeItem("germoglio-voce") }catch(e){} parlaEn(frase,false,k||undefined); render()}; r.append(b)}); c.append(r) };
+  gruppo("Automatica",[["","Automatica (sceglie l'app)"]]);
+  if(S.cap.tts) gruppo("Voci di Claude",[["airy","Claude: airy"],["glassy","Claude: glassy"],["rounded","Claude: rounded"],["buttery","Claude: buttery"]]);
+  const vs=vociEn(), donne=vs.filter(voceDonna), altre=vs.filter(v=>!voceDonna(v));
+  gruppo("Voci di donna di questo dispositivo",donne.map(v=>["dev:"+v.name,"👩 "+v.name.replace(/Microsoft |Google |\(.*\)/g,"").trim()+" · "+v.lang]));
+  gruppo("Altre voci di questo dispositivo",altre.slice(0,8).map(v=>["dev:"+v.name,v.name.replace(/Microsoft |Google |\(.*\)/g,"").trim()+" · "+v.lang]));
+  if(!vs.length) c.append(el(`<p class="piccolo" style="margin:0">Su questo dispositivo non trovo voci inglesi installate.</p>`));
+  const pr=el(`<button class="btn ghost" style="margin-top:6px">🐢 Prova la stessa frase più piano</button>`); pr.onclick=()=>parlaEn(frase,true); c.append(pr);
+  return c;
 }
 function vistaGrandi(){
   const w=el(`<div class="wrap grandi" style="gap:14px"></div>`);
