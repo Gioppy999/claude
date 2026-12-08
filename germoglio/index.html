@@ -575,8 +575,8 @@ function bloccoVisivo(v){
     return el(`<div class="vis-b">${T}${svg}${v.nota?`<div class="vis-leg">${md(v.nota)}</div>`:""}</div>`);
   }
   if(v.tipo==="linea"){
-    const da=+v.da, a=+v.a, passo=+(v.passo||1), W=300, x=n=>15+(n-da)/(a-da)*(W-30), segna=new Set((v.segna||[]).map(Number));
-    let t=""; for(let n=da;n<=a+1e-9;n+=passo){ t+=`<line x1="${x(n)}" y1="62" x2="${x(n)}" y2="72"/><text x="${x(n)}" y="88" text-anchor="middle" class="${segna.has(n)?"seg":""}">${String(Math.round(n*100)/100).replace(".",",")}</text>` }
+    const da=+v.da, a=+v.a, passo=+(v.passo||1), W=300, x=n=>15+(n-da)/(a-da)*(W-30), segna=new Set((v.segna||[]).map(n=>Math.round(Number(n)*1000)));
+    let t=""; for(let n=da;n<=a+1e-9;n+=passo){ t+=`<line x1="${x(n)}" y1="62" x2="${x(n)}" y2="72"/><text x="${x(n)}" y="88" text-anchor="middle" class="${segna.has(Math.round(n*1000))?"seg":""}">${String(Math.round(n*100)/100).replace(".",",")}</text>` }
     const salti=(v.salti||[]).map(([p,q,lab])=>{const x1=x(+p),x2=x(+q),m=(x1+x2)/2; return `<path d="M${x1} 60 Q${m} 20 ${x2} 60" class="salto"/><text x="${m}" y="30" text-anchor="middle" class="seg">${esc(lab||"")}</text>`}).join("");
     return el(`<div class="vis-b">${T}<svg viewBox="0 0 ${W} 100" class="linea-svg"><line x1="10" y1="67" x2="${W-10}" y2="67"/>${t}${salti}</svg>${v.nota?`<div class="vis-leg">${md(v.nota)}</div>`:""}</div>`);
   }
