@@ -204,6 +204,7 @@ textarea.exin{width:100%;min-height:90px;font-size:1.05rem}
 .scopri{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--sun-soft);border:2px solid var(--sun);border-radius:14px;padding:12px 14px}
 .scopri-box{max-width:640px}
 .scopri-testo{line-height:1.65;font-size:1.05rem}.scopri-testo p{margin:0 0 .8em}
+.problemi{margin:.3em 0 0;padding-left:20px}
 </style>
 
 <div class="wrap">
@@ -337,6 +338,9 @@ function avviaMicrofono(u,finito){
 }
 function mostraSentito(u){const x=document.getElementById("sentito"); if(x) x.textContent=(u.sentito||"")+(u.parziale?" "+u.parziale:"")||"…"}
 function minNorm(x){return String(x||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")}
+function msgBox(m){ if(Array.isArray(m)) return el(`<div class="msg warn"><strong>Cosa devi correggere:</strong><ul class="problemi">${m.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`); return el(`<div class="msg warn">${esc(m)}</div>`) }
+// nomi propri scritti con la minuscola (presi da esempio e domanda)
+function nomiPropri(...testi){ const N=new Set(); testi.forEach(x=>String(x||"").split(/(?<=[.!?])\s+/).forEach(fr=>{ (fr.match(/[A-Za-zÀ-ÿ']+/g)||[]).slice(1).forEach(w=>{ w=w.replace(/^[a-z]+'/i,""); if(/^[A-ZÀ-Þ][a-zà-ÿ]{2,}$/.test(w)) N.add(w) }) })); return N }
 function paroleNorm(x){return minNorm(x).match(/[a-z0-9]+/g)||[]}
 function controllaChiave(chiave,testo,min,frase,domanda){
   const v=testo.trim(), T=paroleNorm(v), tj=" "+T.join(" ")+" ", parole=v.split(/\s+/).filter(Boolean).length;
@@ -346,13 +350,40 @@ function controllaChiave(chiave,testo,min,frase,domanda){
     if(!/[.!?»"]$/.test(v)) return {giusto:false,commento:"Ricordati il punto alla fine della frase."};
   }
   if(domanda){ const D=new Set(paroleNorm(domanda)), lunghe=T.filter(w=>w.length>3); if(lunghe.length&&lunghe.filter(w=>D.has(w)).length/lunghe.length>=.8) return {giusto:false,commento:"Hai quasi copiato la domanda: rispondi con parole tue."} }
+  if(domanda!==undefined||frase){ const NP=nomiPropri(domanda,frase&&frase.esempio); for(const w of (v.match(/[A-Za-zÀ-ÿ]+/g)||[])) if(/^[a-zà-ÿ]/.test(w)&&[...NP].some(x=>minNorm(x)===minNorm(w))) return {giusto:false,commento:"Un nome proprio deve iniziare con la lettera maiuscola: cercalo e correggilo."} }
   const c=k=>{const m=minNorm(k).trim(); return /\s/.test(m)? tj.includes(" "+m) : T.some(w=>w.startsWith(m))};
   const manca=(chiave||[]).filter(g=>!g.some(c));
-  if(manca.length) return {giusto:false,commento:manca.length>1?"Mancano alcune informazioni importanti. Rileggi e prova a spiegare meglio.":"Manca ancora un'informazione importante. Rileggi e completa la risposta."};
+  if(manca.length) return {giusto:false,manca,commento:manca.length>1?"Mancano alcune informazioni importanti. Rileggi e prova a spiegare meglio.":"Manca ancora un'informazione importante. Rileggi e completa la risposta."};
   return {giusto:true};
 }
+// la maestra Claude dice CHE TIPO di errore c'è, senza correggere al posto suo
+async function diagnosi({domanda,criteri,esempio,testo,mancano,traduzione}){
+  const s=S.cap.sample; if(!s) return null;
+  const prompt=`Sei una maestra di quarta elementare in Italia. Correggi ${traduzione?"la traduzione in italiano":"la risposta scritta"} di una bambina di 9 anni.
+${traduzione?`Frase inglese: "${traduzione.en}"\nTraduzione di riferimento (NON rivelarla): "${traduzione.it}"`:`Domanda: ${domanda}\nCriteri: ${criteri}\nEsempio di risposta giusta (NON rivelarlo): ${esempio}`}
+${mancano&&mancano.length?`Il controllo automatico non trova queste idee (gruppi di parole possibili, NON dirle a lei): ${JSON.stringify(mancano)}`:""}
+Risposta della bambina: """${testo}"""
+
+Regole:
+- NON riscrivere la risposta, NON dire le parole giuste, NON indicare la posizione esatta dell'errore: lei deve cercarlo da sola.
+- Dille solo CHE TIPO di cosa manca o è sbagliata, una voce per problema, frasi brevissime rivolte a lei. Esempi: "In una parola manca l'accento: cercala.", "Manca una doppia in una parola.", "C'è una parola con la doppia di troppo.", "Manca un apostrofo.", "Un nome proprio deve iniziare con la maiuscola.", "Manca il punto alla fine.", "Manca una virgola.", "Manca il soggetto: chi fa l'azione?", "Manca il verbo.", "Manca il complemento: che cosa?", "Il verbo non va d'accordo con il soggetto.", "Manca un'informazione: [di' su che cosa, senza dare la risposta]", "La frase in italiano non ha senso: controlla l'ordine delle parole.".
+- Se ci sono parolacce, violenza o frasi non adatte a un compito, scrivi: "Queste parole non vanno bene in un compito: riscrivi la frase in modo gentile." e la risposta non è giusta.
+- Sii giusto ma non pignolo: sinonimi e parole diverse dall'esempio vanno bene se rispettano i criteri.
+- Massimo 4 voci. Se è tutto giusto, "problemi" è vuoto.
+Rispondi solo con JSON: {"giusto": true oppure false, "problemi": ["..."]}`;
+  try{ const r=await s.json(prompt,{modelTier:"quick",cache:false}); if(!r||typeof r.giusto!=="boolean") return null;
+    return {giusto:r.giusto&&!(r.problemi||[]).length,problemi:(r.problemi||[]).map(String).slice(0,4)} }catch(x){ return null }
+}
 async function correggiLibera(e,testo){
-  if(e.chiave) return controllaChiave(e.chiave,testo,e.min,true,e.q);
+  if(e.chiave){
+    const r=controllaChiave(e.chiave,testo,e.min,{esempio:e.esempio},e.q);
+    if(!r.giusto&&!r.manca) return r;               // maiuscola, punto, parole, copia: messaggio già preciso
+    if(!S.cap.sample) return r;
+    const d=await diagnosi({domanda:e.q,criteri:e.criteri,esempio:e.esempio,testo,mancano:r.manca});
+    if(!d) return r;
+    if(r.giusto&&d.giusto) return {giusto:true};
+    return {giusto:false,commento:d.problemi.length?d.problemi:(r.commento)};
+  }
   const s=S.cap.sample;
   if(!s) return {giusto:true,daControllare:true,commento:"Qui il correttore non c'è: la tua risposta la controlla un grande."};
   const prompt=`Sei un maestro di quarta elementare in Italia e correggi la risposta scritta di una bambina di 9 anni.
@@ -416,7 +447,7 @@ function esercizi(b,t,ui,fine){
     const mate=t.materia==="matematica";
     if(!mate&&err>=3) b.append(el(`<div class="aiuto"><strong>La risposta giusta è:</strong> ${esc(e.r[0])}. Ora scrivila tu.</div>`));
     else if(!mate&&err>=2&&aiuto) b.append(el(`<div class="aiuto">${mdT(t,aiuto)}</div>`));
-    if(u.msg) b.append(el(`<div class="msg warn">${esc(u.msg)}</div>`));
+    if(u.msg) b.append(msgBox(u.msg));
     const num=(e.r||[]).every(x=>comeNumero(x)!==null);
     const f=el(`<form class="risp"></form>`), inp=campo(u,"riga",`id="ex-input" aria-label="La tua risposta" ${num?'inputmode="decimal"':""} placeholder="Scrivi qui"`), bt=el(`<button class="btn" type="submit">Controlla</button>`);
     f.append(inp,bt); conBlocco(bt,u,"Controlla");
@@ -427,7 +458,7 @@ function esercizi(b,t,ui,fine){
   if(e.t==="scelta"){
     b.append(el(`<div class="exq">${mdT(t,e.q)}</div>`));
     if(!u.ordine) u.ordine=mescola([0,1,2]);
-    if(u.msg) b.append(el(`<div class="msg warn">${esc(u.msg)}</div>`));
+    if(u.msg) b.append(msgBox(u.msg));
     const o=el(`<div class="opts"></div>`), r=bloccato(u);
     u.ordine.forEach(k=>{const x=el(`<button ${r?"disabled style='opacity:.5'":""}>${mdT(t,e.o[k])}</button>`);
       x.onclick=()=>{ if(bloccato(u)) return; if(k===e.g) ok({}); else { u.msg="Non è giusto. Aspetta qualche secondo, rileggi la domanda e riprova."; u.ordine=mescola([0,1,2]); sbaglia(e.o[k]); u.bloccoFino=Date.now()+5000; setTimeout(render,5100) } };
@@ -437,7 +468,7 @@ function esercizi(b,t,ui,fine){
   if(e.t==="libera"){
     b.append(el(`<div class="exq">${mdT(t,e.q)}</div>`));
     b.append(el(`<p class="piccolo">Scrivi almeno ${e.min||3} parole. Ricontrolla le doppie, gli accenti e il punto finale.</p>`));
-    if(u.msg) b.append(el(`<div class="msg warn">${esc(u.msg)}</div>`));
+    if(u.msg) b.append(msgBox(u.msg));
     if(err>=(e.chiave?3:2)) b.append(el(`<div class="aiuto"><strong>Un esempio:</strong> ${esc(e.esempio)} (scrivi una frase tua)</div>`));
     const inp=campo(u,"area",`id="ex-input" aria-label="La tua frase"`), bt=el(`<button class="btn">${u.attesa?"Sto correggendo…":"Controlla"}</button>`);
     if(u.attesa){bt.disabled=true} else conBlocco(bt,u,"Controlla");
@@ -459,21 +490,15 @@ function esercizi(b,t,ui,fine){
     if(fatte.length){ const ol=el(`<ol class="trad-fatte"></ol>`); fatte.forEach(x=>ol.append(el(`<li>${esc(x)}</li>`))); b.append(ol) }
     const f=F[k];
     b.append(el(`<div class="frase-en" style="margin-top:6px">${k+1}/${F.length} · ${mdEn(f.en)}</div>`));
-    if(u.msg) b.append(el(`<div class="msg warn">${esc(u.msg)}</div>`));
+    if(u.msg) b.append(msgBox(u.msg));
     if(err>=3) b.append(el(`<div class="aiuto"><strong>Aiuto:</strong> nella tua frase devono esserci queste idee: ${esc(f.chiave.map(g=>g[0]).join(", "))}.</div>`));
     const inp=campo(u,"area",`id="ex-input" aria-label="La tua traduzione" rows="2" placeholder="Scrivi qui la frase in italiano"`), bt=el(`<button class="btn">${u.attesa?"Controllo…":"Controlla"}</button>`);
     if(u.attesa) bt.disabled=true; else conBlocco(bt,u,"Controlla");
     bt.onclick=async()=>{ if(u.attesa||bloccato(u)) return; const v=inp.value.trim(); if(!v) return;
       let r=controllaChiave(f.chiave,v,0,true);
-      if(r.giusto&&S.cap.sample){ u.attesa=true; render();
-        try{ const c=await S.cap.sample.json(`Una bambina italiana di 9 anni traduce dall'inglese all'italiano.
-Frase inglese: "${f.en}"
-Traduzione di riferimento: "${f.it}"
-Traduzione della bambina: """${v}"""
-La sua traduzione ha senso in italiano e dice la stessa cosa (anche con parole diverse)? Sii giusto ma non pignolo: accetta sinonimi e piccole differenze; boccia se l'ordine delle parole non ha senso in italiano o se il significato cambia o manca un pezzo.
-Rispondi solo con JSON: {"giusto": true oppure false, "commento": "una frase semplice rivolta a lei, senza scrivere la traduzione al posto suo"}`,{modelTier:"quick",cache:false});
-          if(c&&c.giusto===false) r={giusto:false,commento:String(c.commento||"La frase in italiano non ha ancora senso: riprova.")} }catch(x){}
-        u.attesa=false }
+      if((r.giusto||r.manca)&&S.cap.sample){ u.attesa=true; render();
+        const d=await diagnosi({testo:v,mancano:r.manca,traduzione:f}); u.attesa=false;
+        if(d) r=(r.giusto&&d.giusto)?{giusto:true}:{giusto:false,commento:d.problemi.length?d.problemi:r.commento} }
       if(r.giusto){ const tr={...(st(S.date,t.id).trad||{})}; tr[i]=[...fatte,v]; u.val=""; u.msg=null;
         if(tr[i].length>=F.length) ok({trad:tr},"Bravissima! Hai tradotto tutta la storia."); else { ui.flash="Giusto! Ora la frase dopo."; salva(S.date,t.id,{trad:tr}) } }
       else { u.msg=r.commento; sbaglia(v) } };
@@ -492,7 +517,7 @@ Rispondi solo con JSON: {"giusto": true oppure false, "commento": "una frase sem
     b.append(pulsantiAscolta(e.en));
     if(eb>=4) b.append(el(`<div class="aiuto"><strong>La frase è:</strong> ${mdEn(e.en)}</div>`));
     else if(eb>=2) b.append(el(`<div class="aiuto"><strong>Aiuto:</strong> ${esc(e.en.replace(/[A-Za-z]+/g,w=>w[0]+"_".repeat(w.length-1)))}</div>`));
-    if(u.msg) b.append(el(`<div class="msg warn">${esc(u.msg)}</div>`));
+    if(u.msg) b.append(msgBox(u.msg));
     const f=el(`<form class="risp"></form>`), inp=campo(u,"riga",`id="ex-input" aria-label="Scrivi la frase" placeholder="Write here"`), bt=el(`<button class="btn" type="submit">Controlla</button>`);
     f.append(inp,bt); conBlocco(bt,u,"Controlla");
     f.onsubmit=ev=>{ev.preventDefault(); if(bloccato(u)) return; const v=inp.value; if(!v.trim()) return;
@@ -516,7 +541,7 @@ Rispondi solo con JSON: {"giusto": true oppure false, "commento": "una frase sem
     }
     b.append(el(`<div class="exq">Come si dice in inglese?</div>`));
     b.append(el(`<div class="frase-it">«${esc(e.it)}»</div>`));
-    if(u.msg) b.append(el(`<div class="msg warn">${esc(u.msg)}</div>`));
+    if(u.msg) b.append(msgBox(u.msg));
     const controlla=c=>giustaEn(c,bersagli,true);
     if(microfonoDisponibile()&&!u.scrivi){
       b.append(el(`<div class="sentito" aria-live="polite"><span class="piccolo">Ho sentito:</span> <span id="sentito">${esc(u.sentito||"…")}</span></div>`));
