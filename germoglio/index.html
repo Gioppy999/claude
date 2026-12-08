@@ -207,6 +207,10 @@ textarea.exin{width:100%;min-height:90px;font-size:1.05rem}
 .problemi{margin:.3em 0 0;padding-left:20px}
 .sp-mod{display:flex;flex-direction:column;gap:6px;background:color-mix(in srgb,var(--m-inglese) 10%,transparent);border-radius:12px;padding:12px}.sp-mq{font-weight:600}.sp-ma{font-weight:700;font-size:1.05em}
 .serie-box{display:flex;flex-direction:column;gap:8px;background:var(--surface);border:1px solid color-mix(in srgb,#f97316 35%,var(--line));border-radius:16px;padding:12px 14px}.serie-bar{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}.serie-bar span{aspect-ratio:1;border-radius:8px;background:color-mix(in srgb,#f97316 12%,transparent);display:grid;place-items:center;font-size:clamp(.7rem,3.2vw,1.05rem)}.serie-bar span.ok{background:color-mix(in srgb,#f97316 35%,transparent)}
+.serie-pill{display:inline-flex;align-items:center;gap:4px;border:1px solid color-mix(in srgb,#f97316 40%,var(--line));background:var(--surface);color:var(--ink,inherit);border-radius:999px;padding:4px 10px;font:inherit;font-size:.9rem;cursor:pointer}.serie-pill .qmini{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:color-mix(in srgb,#f97316 20%,transparent);font-size:.72rem;font-weight:800}
+.fiamma{display:inline-block;transform-origin:50% 90%;animation:fiamma 1.2s ease-in-out infinite}
+@keyframes fiamma{0%,100%{transform:scale(1) rotate(-4deg)}50%{transform:scale(1.18) rotate(4deg)}}
+@media (prefers-reduced-motion:reduce){.fiamma{animation:none}}
 </style>
 
 <div class="wrap">
@@ -214,6 +218,7 @@ textarea.exin{width:100%;min-height:90px;font-size:1.05rem}
     <div class="brand">
       <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><path d="M17 31V15" stroke="var(--leaf)" stroke-width="3" stroke-linecap="round" fill="none"/><path d="M17 17C17 10 12 6 5 6c0 7 5 11 12 11z" fill="var(--leaf)"/><path d="M17 14c0-6 4-10 11-10 0 6-4 10-11 10z" fill="var(--sun)"/></svg>
       <h1>Germoglio</h1>
+      <button id="serie-pill" class="serie-pill" hidden aria-label="La tua serie di vittorie: cosa vuol dire?"></button>
     </div>
     <nav class="tabs" aria-label="Sezioni">
       <button id="tab-oggi" data-v="oggi" aria-pressed="true">Oggi</button>
@@ -825,7 +830,7 @@ function vistaOggi(){
   const stelle=stelleTotali();
   wrap.append(el(`<section class="sprout">${pianta(n,done)}<div><p class="big">${frase}</p>${stelle?`<p class="stelline">⭐ ${stelle} ${stelle===1?"stellina":"stelline"} bonus</p>`:""}<p style="color:var(--muted)">Le tappe si fanno in ordine: la prossima si apre quando quella prima è finita e tutta giusta.</p></div></section>`));
   if(S.g&&S.g.date===S.date){ wrap.append(vistaGioco(g)); return wrap }
-  if(g.gioco) wrap.append(barraSerie());
+  if(g.gioco&&!serieVista()){ const bx=barraSerie(true), ok=el(`<button class="btn">Ok, ho capito!</button>`); ok.onclick=()=>{try{localStorage.setItem("germoglio-serie-vista","1")}catch(e){} render()}; bx.append(ok); wrap.append(bx) }
   const list=el(`<div class="list"></div>`);
   let prima=true;
   if(!ORDINE_BLOCCATO){ const ban=el(`<div class="msg warn prova-ban"><span>Modalità controllo per i grandi: le tappe e il gioco si aprono in qualsiasi ordine. Prima di darla a lei rimettiamo l'ordine obbligatorio.</span><div class="row"></div></div>`), r=ban.querySelector(".row");
@@ -871,10 +876,17 @@ function serieVittorie(){ let serie=0, speciali=0;
   return {serie, speciali:Math.min(speciali,SPECIALI.length)};
 }
 // la barra della serie, sempre visibile: 10 caselle verso la figurina speciale
-function barraSerie(){ const sv=serieVittorie(), k=sv.serie%SERIE, tutte=sv.speciali>=SPECIALI.length;
+function serieVista(){try{return localStorage.getItem("germoglio-serie-vista")==="1"}catch(e){return false}}
+function aggiornaPill(){ const b=document.getElementById("serie-pill"); if(!b) return; const sv=serieVittorie();
+  b.hidden=!S.piano; b.innerHTML=`<span class="fiamma" aria-hidden="true">🔥</span><strong>${sv.serie%SERIE}/${SERIE}</strong><span class="qmini" aria-hidden="true">?</span>`;
+  b.onclick=apriSerie }
+function apriSerie(){ chiudiSpiega(); const box=el(`<div class="spiega-fondo" role="dialog" aria-modal="true" aria-label="La tua serie"><div class="spiega"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Cos'è la serie? 🔥</h3><button class="btn ghost" data-a="x" aria-label="Chiudi" style="padding:6px 12px">✕</button></div><div class="corpo"></div><button class="btn" data-a="ok">Ok!</button></div></div>`);
+  box.querySelector(".corpo").append(barraSerie(true)); const chiudi=()=>box.remove(); box.querySelector('[data-a="x"]').onclick=chiudi; box.querySelector('[data-a="ok"]').onclick=chiudi; box.onclick=ev=>{if(ev.target===box)chiudi()}; document.body.append(box) }
+function barraSerie(spiega){ const sv=serieVittorie(), k=sv.serie%SERIE, tutte=sv.speciali>=SPECIALI.length;
   return el(`<section class="serie-box" aria-label="Serie di vittorie"><div class="row" style="justify-content:space-between;align-items:baseline"><strong>🔥 La tua serie: ${sv.serie} ${sv.serie===1?"gioco vinto":"giochi vinti"} di fila</strong><span class="piccolo">${sv.speciali} ✨ speciali</span></div>
     <div class="serie-bar">${[...Array(SERIE)].map((_,i)=>`<span class="${i<k?"ok":""}">${i<k?"🔥":i===SERIE-1?"🎁":""}</span>`).join("")}</div>
-    <p class="piccolo" style="margin:0">${tutte?"Hai già tutte le figurine speciali: continua così!":`Ancora <strong>${SERIE-k}</strong> ${SERIE-k===1?"vittoria":"vittorie"} di fila e vinci una figurina speciale <strong>Anime e manga</strong>! Se perdi un gioco, la serie riparte da zero.`}</p></section>`) }
+    <p class="piccolo" style="margin:0">${tutte?"Hai già tutte le figurine speciali: continua così!":`Ancora <strong>${SERIE-k}</strong> ${SERIE-k===1?"vittoria":"vittorie"} di fila e vinci una figurina speciale <strong>Anime e manga</strong>!`}</p>
+    ${spiega?`<p class="piccolo" style="margin:0">Ogni giorno, quando vinci il gioco del giorno, si accende una casella 🔥. Se vinci <strong>${SERIE} giochi di fila</strong> vinci una figurina speciale Anime e manga, e la trovi nell'Album. Se un giorno perdi il gioco (${MAX_ERR} errori), la serie riparte da zero. In alto vedi sempre a che punto sei: tocca 🔥 per rileggere questa spiegazione.</p>`:""}</section>`) }
 function errGioco(G){return G.ab.errori+G.par.errTot+G.par.err+G.gara.errori}
 function cuori(G){const n=Math.max(0,MAX_ERR-errGioco(G)); return `<p class="vite cuori" style="margin:0">Errori possibili: ${"❤️".repeat(n)}${"🤍".repeat(MAX_ERR-n)}</p>`}
 // dopo ogni errore: se sono 5, il gioco di oggi è perso
@@ -1016,6 +1028,7 @@ function vistaAlbum(){
               : el(`<div class="fig no"><div class="em no">?</div><strong>Da vincere</strong><small>${esc(bello(g.data))}</small></div>`))});
   w.append(a);
   const sv=serieVittorie();
+  w.append(barraSerie(true));
   w.append(el(`<div><h2>Figurine speciali: Anime e manga</h2><p style="color:var(--muted);margin:.3em 0 0">Ne vinci una ogni ${SERIE} giochi vinti di fila. Se perdi un gioco, la serie riparte da zero. Adesso sei a ${sv.serie} di fila.</p></div>`));
   const sa=el(`<div class="album"></div>`);
   SPECIALI.forEach((f,k)=>sa.append(k<sv.speciali? el(`<div class="fig speciale"><div class="em">${f.emoji}</div><strong>${esc(f.nome)}</strong><small>${esc(f.fatto)}</small></div>`)
@@ -1243,7 +1256,7 @@ function render(){
   const ae=document.activeElement; const keepId=ae&&ae.id&&!ae.classList.contains("exin")&&(ae.tagName==="TEXTAREA"||ae.id==="pin")?ae.id:null;
   if(keepId) return; // non ridisegnare mentre si scrive una nota
   const v= S.view==="cammino"?vistaCammino(): S.view==="grandi"?vistaGrandi(): S.view==="album"?vistaAlbum(): vistaOggi();
-  $view.replaceChildren(v);
+  $view.replaceChildren(v); aggiornaPill();
   const p=document.getElementById("prev"),n=document.getElementById("next");
   if(p) p.onclick=()=>{S.date=addDays(S.date,-1);S.open=null;render()};
   if(n) n.onclick=()=>{S.date=addDays(S.date,1);S.open=null;render()};
