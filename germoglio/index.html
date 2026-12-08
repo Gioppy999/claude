@@ -459,7 +459,9 @@ function conBlocco(bt,u,etichetta){
   clearInterval(u.tick); agg(); if(bloccato(u)>0) u.tick=setInterval(agg,250);
 }
 function campo(u,tipo,attr){
-  const x=el(tipo==="area"?`<textarea class="exin" rows="3" ${attr||""}></textarea>`:`<input class="exin" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" ${attr||""}>`);
+  // niente suggerimenti, correzione automatica e controllo ortografico della tastiera: deve scrivere da sola
+  const NO=`autocomplete="off" autocorrect="off" spellcheck="false" writingsuggestions="false" data-gramm="false" data-enable-grammarly="false"`;
+  const x=el(tipo==="area"?`<textarea class="exin" rows="3" ${NO} autocapitalize="off" ${attr||""}></textarea>`:`<input class="exin" type="text" ${NO} ${/autocapitalize/.test(attr||"")?"":'autocapitalize="off"'} ${attr||""}>`);
   x.value=u.val||""; x.oninput=()=>{u.val=x.value}; x.onfocus=()=>{S.exFocus=true};
   return x;
 }
